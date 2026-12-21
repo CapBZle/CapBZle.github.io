@@ -1629,5 +1629,11 @@ const tick=()=>{const d=new Date();t.textContent=f.format(d);const zn=(n.formatT
  const h=+new Intl.DateTimeFormat('en-GB',{timeZone:TZ,hour:'numeric',hourCycle:'h23'}).format(d);
  z.textContent=(zn.replace('GMT+1','CET').replace('GMT+2','CEST'))+' · my time'+(h<8||h>=22?' (probably asleep)':'')};
 tick();setInterval(tick,15000)})();
+</script><script>
+(()=>{const MIN=22;const NS='http://www.w3.org/2000/svg';
+function fix(){document.querySelectorAll('svg .egg').forEach(el=>{if(!(el instanceof SVGGraphicsElement))return;let w=el.querySelector(':scope>g.eggsz');if(!w){w=document.createElementNS(NS,'g');w.setAttribute('class','eggsz');while(el.firstChild)w.appendChild(el.firstChild);el.appendChild(w)}w.removeAttribute('transform');
+ const r=el.getBoundingClientRect();if(!r.width||!r.height)return;const m=Math.max(r.width,r.height);if(m>=MIN)return;let b;try{b=w.getBBox()}catch(e){return}const f=Math.min(3.2,MIN/m),cx=b.x+b.width/2,cy=b.y+b.height/2;w.setAttribute('transform',`translate(${cx} ${cy}) scale(${f.toFixed(2)}) translate(${-cx} ${-cy})`)})}
+let t;const go=()=>{clearTimeout(t);t=setTimeout(fix,400)};addEventListener('load',()=>setTimeout(fix,1500));addEventListener('resize',go);new MutationObserver(go).observe(document.documentElement,{attributes:true,attributeFilter:['data-look']});
+})();
 </script></body>
 </html>
