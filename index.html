@@ -1067,7 +1067,7 @@ nav.addEventListener('click',e=>{if(e.target.tagName==='A'){nav.classList.remove
 const links=[...nav.querySelectorAll('a')],secs=links.map(a=>document.querySelector(a.getAttribute('href')));
 const prog=document.getElementById('prog'),top=document.getElementById('top');
 function onScroll(){const h=document.documentElement.scrollHeight-innerHeight;prog.style.width=(h>0?scrollY/h*100:0)+'%';top.classList.toggle('on',scrollY>700);
- let cur=0;secs.forEach((s,i)=>{if(s&&s.getBoundingClientRect().top<140)cur=i});links.forEach((a,i)=>a.classList.toggle('on',i===cur))}
+ let cur=0;secs.forEach((s,i)=>{if(s&&s.getBoundingClientRect().top<140)cur=i});if(h>0&&scrollY>=h-4)cur=secs.length-1;links.forEach((a,i)=>a.classList.toggle('on',i===cur));const al=links[cur],nv=al&&al.closest('#nav');if(al&&nv&&nv.scrollHeight>nv.clientHeight+4&&al!==window.__navOn){window.__navOn=al;const r=al.getBoundingClientRect(),q=nv.getBoundingClientRect();if(r.top<q.top+20||r.bottom>q.bottom-20)nv.scrollTo({top:nv.scrollTop+r.top-q.top-nv.clientHeight/2+r.height/2,behavior:'smooth'})}}
 addEventListener('scroll',onScroll,{passive:true});onScroll();
 top.addEventListener('click',()=>scrollTo({top:0}));
 const toast=document.getElementById('toast');let tt;
