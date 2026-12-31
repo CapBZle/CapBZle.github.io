@@ -837,6 +837,27 @@ window.initNet=async function(){
   if($('setup').style.display!=='none'&&$('setup').dataset.tab==='online'&&!NET.code) showSetup(true);
 };
 window.initNet();
+/* visible check of the game network, so a blocked connection explains itself */
+window.__pstat={s:'checking'};
+function probe(){
+  window.__pstat={s:'checking'}; paint();
+  let p; try{ p=new Peer(ICE) }catch(e){ window.__pstat={s:'fail',why:'the online library did not load'}; paint(); return }
+  const t=setTimeout(()=>{ window.__pstat={s:'fail',why:'no answer from the game network within 12 seconds'}; paint(); try{p.destroy()}catch(_){} },12000);
+  p.on('open',()=>{ clearTimeout(t); window.__pstat={s:'ok'}; paint(); try{p.destroy()}catch(_){} });
+  p.on('error',e=>{ clearTimeout(t); window.__pstat={s:'fail',why:String((e&&(e.type||e.message))||e)}; paint(); try{p.destroy()}catch(_){} });
+}
+function paint(){
+  const b=document.getElementById('create'); if(!b) return;
+  let d=document.getElementById('pstat');
+  if(!d){ d=document.createElement('div'); d.id='pstat'; d.style.cssText='font-size:13px;font-weight:700;margin:8px 0;line-height:1.35'; b.parentNode.insertBefore(d,b.nextSibling) }
+  const st=window.__pstat; let txt;
+  if(st.s==='ok') txt='Game network: connected \u2713';
+  else if(st.s==='checking') txt='Game network: checking\u2026';
+  else txt='Game network: NOT reachable ('+st.why+'). Try another browser, switch off a VPN, ad-blocker or tracker shield for this site, then tap here to check again.';
+  if(d.textContent!==txt){ d.textContent=txt; d.style.color=st.s==='ok'?'#1a7a3a':st.s==='fail'?'#a32020':'#5a4220'; d.style.cursor=st.s==='fail'?'pointer':'default'; d.onclick=st.s==='fail'?probe:null }
+}
+const mo=new MutationObserver(paint); const su=document.getElementById('setup'); if(su) mo.observe(su,{childList:true,subtree:true});
+probe();
 })();
 </script>
 </body>
