@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Captain Akbar, PhD – Links</title>
+<meta name="description" content="Links for Captain Akbar, PhD (Dr Akbar Ganatra): interactive CV, research profiles and social accounts.">
+<link rel="icon" href="myflag.webp">
+<style>
+*{box-sizing:border-box;margin:0}
+body{background:#000;color:#fff;font:600 14px/1.25 Georgia,"Times New Roman",serif}
+#track{height:600vh}
+#stage{position:fixed;inset:0;overflow:hidden;background:linear-gradient(#5d93b8,#d9c7a0)}
+canvas{display:block}
+#hint{position:fixed;left:0;right:0;bottom:22px;text-align:center;text-shadow:0 1px 6px #000;letter-spacing:1px;pointer-events:none}
+#hint b{display:block;font-size:24px;margin-bottom:6px;color:#f3d9a0}
+#skip{position:fixed;top:12px;right:12px;z-index:3;border:1px solid #fff6;background:#0008;color:#fff;border-radius:99px;padding:8px 14px;font:inherit;cursor:pointer}
+#links a{position:absolute;left:0;top:0;white-space:nowrap;padding:9px 14px;border-radius:99px;background:#f0e2c2;color:#2a1c0e;border:2px solid #8a6a3a;text-decoration:none;box-shadow:0 4px 12px #000a;opacity:0;visibility:hidden;z-index:2}
+#links a.main{background:#f2a33a;border-color:#fff;font-size:17px;padding:12px 20px}
+#links a:hover,#links a:focus-visible{background:#fff;outline:3px solid #f2a33a}
+#stage.plain{overflow:auto;background:#123B2D;padding:70px 20px}
+.plain #links a{position:static;display:block;opacity:1;visibility:visible;max-width:360px;margin:0 auto 12px;text-align:center}
+</style></head><body>
+<div id="track"></div>
+<div id="stage"><nav id="links" aria-label="Links"></nav></div>
+<div id="hint"><b>Captain Akbar, PhD</b>Scroll to come aboard ↓</div>
+<button id="skip" type="button">Skip to links</button>
+<script type="importmap">{"imports":{"three":"./w3d/three.module.min.js"}}</script>
+<script type="module">
+const S0='https://capbzle.github.io/';
+// name, address, deck x, deck z (bow is negative)
+const L=[['LinkedIn','https://www.linkedin.com/in/captainakbarphd',0,-10.5],['ResearchGate','https://www.researchgate.net/profile/Akbar-Ganatra',-.8,-8],
+['ORCID','https://orcid.org/0000-0001-7861-0958',1.3,-5.2],['GitHub','https://github.com/CapBZle',-1.3,-2.6],
+['My interactive CV',S0,1.3,0],['CV (PDF)',S0+'Ganatra_CV.pdf',-1.3,2.7],
+['Ko-fi','https://ko-fi.com/captainakbarphd',1.3,5.4],['Bluesky','https://bsky.app/profile/captainakbarphd.bsky.social',-1.3,8],
+['Instagram','https://www.instagram.com/pirateshavefeelingstoo',.9,10.6]];
+const stage=document.getElementById('stage'),nav=document.getElementById('links'),hint=document.getElementById('hint'),skip=document.getElementById('skip');
+const els=L.map(([n,u],i)=>{const a=document.createElement('a');a.href=u;a.target='_blank';a.rel='noopener';a.textContent=n;if(!i)a.className='main';nav.append(a);return a});
+const end=()=>scrollTo({top:document.documentElement.scrollHeight,behavior:'smooth'});
+skip.onclick=end;
+try{await start()}catch(e){console.error(e);stage.classList.add('plain');document.getElementById('track').remove();hint.remove();skip.remove()}
+
+async function start(){
+const THREE=await import('three');const {buildShip}=await import('./w3d/ship_model.js');
+const R=new THREE.WebGLRenderer({antialias:true,alpha:true});R.setPixelRatio(Math.min(devicePixelRatio||1,1.75));
+R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;stage.prepend(R.domElement);
+const S=new THREE.Scene(),cam=new THREE.PerspectiveCamera(40,1,.1,2000);
+S.add(new THREE.HemisphereLight('#dbe9ff','#6a5238',2.1));
+const sun=new THREE.DirectionalLight('#ffe0b0',3);sun.position.set(18,40,14);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-24,right:24,top:24,bottom:-24,near:1,far:100});sun.shadow.bias=-.0005;sun.shadow.normalBias=.03;S.add(sun);
+const ship=new THREE.Group();S.add(ship);buildShip(ship,R);
+// sea
+const wc=document.createElement('canvas');wc.width=wc.height=256;{const g=wc.getContext('2d');g.fillStyle='#17607f';g.fillRect(0,0,256,256);
+for(let i=0;i<500;i++){g.strokeStyle=Math.random()<.5?'#ffffff14':'#00203022';g.lineWidth=2;const x=Math.random()*256,y=Math.random()*256;g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+9,y-5,x+18,y);g.stroke()}}
+const wt=new THREE.CanvasTexture(wc);wt.wrapS=wt.wrapT=THREE.RepeatWrapping;wt.repeat.set(70,70);wt.colorSpace=THREE.SRGBColorSpace;
+const sea=new THREE.Mesh(new THREE.PlaneGeometry(900,900),new THREE.MeshStandardMaterial({map:wt,roughness:.9}));sea.rotation.x=-Math.PI/2;sea.position.y=-.55;sea.receiveShadow=true;S.add(sea);
+// flag pole on top of the main mast
+const PZ=1.35,TOP=26.4,FY=24.4;
+const wood=new THREE.MeshStandardMaterial({color:'#6b4a2a',roughness:.8});
+const pole=new THREE.Mesh(new THREE.CylinderGeometry(.11,.15,TOP-19,12),wood);pole.position.set(0,(TOP+19)/2,PZ);S.add(pole);
+const knob=new THREE.Mesh(new THREE.SphereGeometry(.22,14,10),new THREE.MeshStandardMaterial({color:'#d9a93a',metalness:.6,roughness:.35}));knob.position.set(0,TOP,PZ);S.add(knob);
+// the flag: black cloth with the emblem, unlit so it stays black, folds shaded by vertex colour
+const img=new Image();img.src='./myflag.webp';await img.decode();
+const fc=document.createElement('canvas');fc.width=1024;fc.height=900;{const g=fc.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,1024,900);
+g.drawImage(img,img.width*.02,img.height*.02,img.width*.96,img.height*.96,20,18,984,864);
+g.globalCompositeOperation='lighten';g.fillStyle='#232326';g.fillRect(0,0,1024,900)}
+const ft=new THREE.CanvasTexture(fc);ft.colorSpace=THREE.SRGBColorSpace;ft.anisotropy=8;
+const NX=90,NY=80,geo=new THREE.PlaneGeometry(1,1,NX,NY),P=geo.attributes.position,UV=geo.attributes.uv;
+const grid=[];for(let i=0;i<P.count;i++)grid.push([P.getX(i)+.5,P.getY(i)]);
+const col=new Float32Array(P.count*3);geo.setAttribute('color',new THREE.BufferAttribute(col,3));
+const flag=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:ft,vertexColors:true,side:THREE.DoubleSide,transparent:true}));flag.frustumCulled=false;S.add(flag);
+const FW=4.6,FH=4.04,T=Math.tan(20*Math.PI/180);
+let W,H,near={};
+function size(){W=innerWidth;H=innerHeight;R.setSize(W,H);cam.aspect=W/H;cam.updateProjectionMatrix();
+ const emW=Math.min(FW*.92,FH*1.1*W/H),vw=emW/.92,D=vw/(2*T*W/H),vh=2*D*T;
+ near={D,w:Math.max(vw*1.18,FW*.6),h:Math.max(vh*1.18,FH*.6),emW:vw*.94}}
+addEventListener('resize',size);size();
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const sm=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)},mix=(a,b,t)=>a+(b-a)*t;
+const v=new THREE.Vector3(),tgt=new THREE.Vector3();let p=0;
+R.setAnimationLoop(now=>{
+ const want=scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight);p+=(want-p)*(still?1:.09);
+ const t=still?0:now/1000;
+ const out=sm(.02,.24,p),down=sm(.2,.66,p),over=sm(.58,.9,p);
+ // cloth: fills the screen at first, becomes a normal flag as we pull back
+ const w=mix(near.w,FW,out),h=mix(near.h,FH,out),emW=mix(near.emW,FW*.98,out),emH=emW*900/1024,amp=mix(.035,.075,out);
+ for(let i=0;i<P.count;i++){const [u,y0]=grid[i],x=u*w,y=y0*h;const pin=mix(1,Math.min(1,u*2.5),out);
+  const a=u*9-t*4.2+y0*2.2,b=u*17-t*6.5-y0*5;const z=(Math.sin(a)+.35*Math.sin(b))*amp*w*pin*.55;
+  P.setXYZ(i,.12+x,FY+y-(still?0:Math.sin(t*1.7+u*4)*.05*u*out),PZ+z);
+  UV.setXY(i,(x-w/2)/emW+.5,y/emH+.5);
+  const s=Math.min(1.5,Math.max(.12,.85+.65*Math.cos(a)*pin+.25*Math.cos(b)*pin));col[i*3]=col[i*3+1]=col[i*3+2]=s;
+  }
+ P.needsUpdate=UV.needsUpdate=geo.attributes.color.needsUpdate=true;
+ // the flag would be edge-on from above, so fade it out on the way up
+ flag.material.opacity=1-sm(.3,.75,over);flag.visible=flag.material.opacity>.01;
+ // camera: close-up, pull back, ride down the pole, swing overhead
+ const cx=.12+w/2;
+ const sideD=mix(mix(near.D,17,out),mix(26,34,Math.max(0,1-W/H)),down);
+ tgt.set(mix(cx,mix(1.6,0,down),out),mix(mix(FY,FY-1.2,out),5,down),PZ);
+ const fit=Math.max(33/(2*T),15/(2*T*W/H)); // whole ship, bow up
+ tgt.lerp(v.set(0,2,-2.4),over);
+ const D=mix(sideD,fit,over),el=over*Math.PI/2,az=mix(0,.5,down)*(1-over);
+ cam.position.set(tgt.x+Math.sin(az)*Math.cos(el)*D,tgt.y+Math.sin(el)*D,tgt.z+Math.cos(az)*Math.cos(el)*D);
+ cam.up.set(0,Math.cos(el),-Math.sin(el));cam.lookAt(tgt);cam.updateMatrixWorld();
+ const show=sm(.86,.97,p);
+ L.forEach(([, ,x,z],i)=>{v.set(x,2,z).project(cam);const a=els[i],hw=a.offsetWidth/2+6;
+  const px=Math.min(W-hw,Math.max(hw,(v.x+1)/2*W)),py=(1-v.y)/2*H;
+  a.style.transform=`translate(${px}px,${py+(1-show)*20}px) translate(-50%,-50%)`;a.style.opacity=show;a.style.visibility=show>.02?'visible':'hidden'});
+ hint.style.opacity=1-sm(0,.07,p);skip.style.visibility=show>.5?'hidden':'visible';
+ R.render(S,cam);
+});
+// keyboard users: focusing a hidden link jumps to the deck
+addEventListener('keydown',e=>{if(e.key==='Tab'&&scrollY<innerHeight*4)end()},{once:true});
+}
+</script></body></html>
