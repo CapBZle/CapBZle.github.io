@@ -722,6 +722,8 @@ initNet();
 
 </script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+
+<script src="levels.js"></script>
 <script>
 /* PeerJS online play: replaces the database-backed rooms. Host is the referee, others connect by game code. */
 (function(){
@@ -776,7 +778,7 @@ window.stopOnline=function(){
   try{conns.forEach(c=>c.close())}catch(e){} conns=[]; room=null; hostConn=null;
   if(peer){try{peer.destroy()}catch(e){} peer=null}
 };
-window.createGame=async function(nick){
+window.createGame=async function(nick,mode){
   window.stopOnline();
   let retried=false;
   for(let k=0;k<8;k++){
@@ -785,7 +787,7 @@ window.createGame=async function(nick){
       if(e&&e.type==='unavailable-id') continue;
       if(!retried){ retried=true; k--; await new Promise(r=>setTimeout(r,1000)); continue }
       throw {code:'unavailable',why:String((e&&(e.type||e.message))||e)} }
-    room={game:{code,host:NET.me,status:'lobby',created:Date.now(),updated:Date.now()},seats:[{uid:NET.me,nick,joined:Date.now()}]};
+    room={game:{code,host:NET.me,status:'lobby',mode:(typeof LVL!=='undefined'&&LVL[mode])?mode:'standard',created:Date.now(),updated:Date.now()},seats:[{uid:NET.me,nick,joined:Date.now()}]};
     peer.on('connection',onHostConn);
     peer.on('disconnected',()=>{try{peer.reconnect()}catch(e){}});
     return code;
@@ -810,13 +812,14 @@ window.enterRoom=function(code){
 window.startOnline=async function(){
   lock();
   const seats=(NET.seats||[]).slice(0,4);
+  const mode=(NET.lobbyGame&&NET.lobbyGame.mode)||'standard';
   const players=seats.map((s,i)=>newPlayer(s.nick,COLORS[i],s.uid));
-  try{ await NETW({status:'playing',state:freshState(players),rec:null,updated:Date.now()}) }
+  try{ await NETW({status:'playing',state:freshState(players,mode),rec:null,updated:Date.now()}) }
   catch(e){ toast(writeErr(e)); renderLobby(NET.lobbyGame) }
 };
 window.rematch=async function(){
   const players=S.players.map(p=>newPlayer(p.name,p.color,p.uid));
-  const st=freshState(players); st.seq=S.seq+1;
+  const st=freshState(players,S.mode); st.seq=S.seq+1;
   try{ await NETW({state:st,rec:{seq:st.seq,by:0,steps:[],reset:true},updated:Date.now()}) }catch(e){ toast(writeErr(e)) }
 };
 window.act=async function(choice){
@@ -836,6 +839,5 @@ window.initNet=async function(){
 window.initNet();
 })();
 </script>
-<script src="levels.js"></script>
 </body>
 </html>
