@@ -300,8 +300,8 @@ function renderTurn(){
   const C=CFG(S), chip=`<span class="modechip">${C.icon} ${C.name}</span>`;
   const p=S.players[S.cur], nm=nmHTML(S,S.cur), mine=isMine(S.cur);
   if (!mine){
-    tb.innerHTML=`<h3>Waiting for ${nm}…${chip}</h3><div class="msg">It's ${esc(p.name)}'s turn on their device. You'll see every move here as it happens.</div>${NET.isHost?`<button class="btn ghost" id="skip">Skip ${esc(p.name)}'s turn (away)</button>`:''}${roomLine()}`;
-    if (NET.isHost) $('skip').onclick=()=>act('skip');
+    tb.innerHTML=`<h3>Waiting for ${nm}…${chip}</h3><div class="msg">It's ${esc(p.name)}'s turn on their device. You'll see every move here as it happens.</div>${NET.isHost?`<button class="btn gold" id="autoplay">Play ${esc(p.name)}'s turn for them</button><button class="btn ghost" id="skip">Skip ${esc(p.name)}'s turn (away)</button>`:''}${roomLine()}`;
+    if (NET.isHost){ $('skip').onclick=()=>act('skip'); $('autoplay').onclick=()=>act(p.symptoms.length?'treat':'roll'); }
     return;
   }
   const you = MODE==='online' ? 'Your turn' : `${nm}'s turn`;
