@@ -584,7 +584,7 @@ async function act(choice){
 
 /* ---------- online: database-backed rooms ---------- */
 function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),5200)}
-function writeErr(e){return e&&e.code==='invalid_argument'?'You can watch this game but not play: ask the owner to share the page with you as an editor.':e&&e.code==='quota_exceeded'?'The game server is full. Please try again later.':'Could not reach the game server. Check your connection and try again.'}
+function writeErr(e){return e&&e.code==='invalid_argument'?'You can watch this game but not play: ask the owner to share the page with you as an editor.':e&&e.code==='quota_exceeded'?'The game server is full. Please try again later.':'Could not reach the game server. Check your connection and try again.'+(e&&e.why?' ['+e.why+']':'')}
 const CODE_ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const newCode=()=>Array.from({length:4},()=>CODE_ABC[Math.floor(Math.random()*CODE_ABC.length)]).join('');
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
@@ -737,7 +737,7 @@ function broadcast(){ const m={t:'room',room}; conns.forEach(c=>{try{if(c.open)c
 function openPeer(id){
   return new Promise((res,rej)=>{
     let p; try{ p=id?new Peer(id,ICE):new Peer(ICE) }catch(e){ rej(e); return }
-    const t=setTimeout(()=>{try{p.destroy()}catch(_){} rej({type:'timeout'})},10000);
+    const t=setTimeout(()=>{try{p.destroy()}catch(_){} rej({type:'timeout'})},15000);
     p.on('open',()=>{clearTimeout(t);peer=p;res(p)});
     p.on('error',e=>{clearTimeout(t);try{p.destroy()}catch(_){} rej(e)});
   });
@@ -778,9 +778,13 @@ window.stopOnline=function(){
 };
 window.createGame=async function(nick){
   window.stopOnline();
+  let retried=false;
   for(let k=0;k<8;k++){
     const code=newCode();
-    try{ await openPeer(PFX+code) }catch(e){ if(e&&e.type==='unavailable-id') continue; throw {code:'unavailable'} }
+    try{ await openPeer(PFX+code) }catch(e){
+      if(e&&e.type==='unavailable-id') continue;
+      if(!retried){ retried=true; k--; await new Promise(r=>setTimeout(r,1000)); continue }
+      throw {code:'unavailable',why:String((e&&(e.type||e.message))||e)} }
     room={game:{code,host:NET.me,status:'lobby',created:Date.now(),updated:Date.now()},seats:[{uid:NET.me,nick,joined:Date.now()}]};
     peer.on('connection',onHostConn);
     peer.on('disconnected',()=>{try{peer.reconnect()}catch(e){}});
