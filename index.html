@@ -519,6 +519,7 @@ summary.lakehd{position:relative;isolation:isolate;margin:-14px -22px 10px!impor
 :root[data-look=pirate] .hship::after{content:"";position:absolute;left:4%;right:4%;bottom:-6px;height:22px;border-radius:50%;background:radial-gradient(ellipse at center,#ffffff55,#ffffff10 55%,transparent 72%);animation:hwake 6s ease-in-out infinite}
 html:not(.above)[data-look=pirate] .hship{opacity:0;transform:translate(-60px,120px) scale(.55) rotate(-8deg)}
 @keyframes hbob{0%,100%{transform:translateY(0) rotate(-1.2deg)}50%{transform:translateY(6px) rotate(1.2deg)}}
+html.wavebob .hship img,html.wavebob.fly.bob #flyship img{animation:none!important;transform:var(--hbob,none)}
 @keyframes hwake{0%,100%{transform:scaleX(1);opacity:.8}50%{transform:scaleX(1.08);opacity:.55}}
 }
 .hship{display:none}
@@ -1646,5 +1647,23 @@ function fix(){document.querySelectorAll('svg .egg').forEach(el=>{if(!(el instan
  let b;try{b=w.getBBox()}catch(e){return}if(!b.width&&!b.height)return;const sv=el.ownerSVGElement;const vb=sv&&sv.viewBox&&sv.viewBox.baseVal;const vw=vb&&vb.width||638;const MIN=vw*0.105;const m=Math.max(b.width,b.height);if(m>=MIN)return;const f=Math.min(3.2,MIN/m),cx=b.x+b.width/2,cy=b.y+b.height/2;w.setAttribute('transform',`translate(${cx} ${cy}) scale(${f.toFixed(2)}) translate(${-cx} ${-cy})`)})}
 let t;const go=()=>{clearTimeout(t);t=setTimeout(fix,300)};go();if('ResizeObserver' in window){const ro=new ResizeObserver(go);setTimeout(()=>{new Set([...document.querySelectorAll('svg .egg')].map(e=>e.ownerSVGElement)).forEach(v=>v&&ro.observe(v))},500)}addEventListener('load',()=>{fix();setTimeout(fix,1500);setTimeout(fix,4000)});addEventListener('resize',go);new MutationObserver(go).observe(document.documentElement,{attributes:true,attributeFilter:['data-look']});
 })();
-</script></body>
+</script>
+<script type="module">
+// CV ships (side-view hero ship, the sailing ship that flies down the page, and the tall nav ship) ride the same wave
+// table as the 3D sea (gs/w3d/waves.js) instead of fixed CSS sways: pitch/roll/heave are derived from wave heights
+// sampled at bow, stern, port and starboard and smoothed by a critically damped spring.
+import {makeBuoy} from './gs/w3d/waves.js';
+const red=matchMedia('(prefers-reduced-motion: reduce)');
+if(!red.matches){
+ const stack=document.querySelector('.shipstack'),sides=[...document.querySelectorAll('.hship,#flyship')];
+ const sb=makeBuoy({halfLen:12,halfBeam:3,rollGain:1.2});let sl=0,sv=true;const t0=performance.now();
+ if(stack){stack.style.animation='none';if('IntersectionObserver' in window)new IntersectionObserver(e=>{sv=e[0].isIntersecting}).observe(stack)}
+ document.documentElement.classList.add('wavebob');   // CSS: switches the hbob keyframes off in favour of --hbob
+ const tick=now=>{requestAnimationFrame(tick);if(document.hidden||now-sl<33)return;const dt=Math.min(.05,(now-sl)/1000);sl=now;sb.update((now-t0)/1000,dt);
+  const hb=`translateY(${(sb.y*38).toFixed(2)}px) rotate(${(sb.roll*17).toFixed(3)}deg)`;
+  for(const e of sides)if(e.getClientRects().length)e.style.setProperty('--hbob',hb);
+  if(stack&&sv&&stack.offsetParent!==null)stack.style.transform=`translate(${(sb.roll*14).toFixed(2)}px,${(sb.pitch*-60).toFixed(2)}px) rotate(${(sb.roll*6).toFixed(3)}deg)`};
+ requestAnimationFrame(tick)}
+</script>
+</body>
 </html>

@@ -5,6 +5,8 @@ import * as THREE from 'three';
 import {Sky} from 'three/addons/objects/Sky.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {buildShip} from './ship_model.js';
+import {createOcean,makeBuoy,waveHeight} from './ocean.js';
+import {createSpray} from './spray.js';
 
 export function startWorld(opts){
 const host=opts.host, Q=opts.quality||'high', reduced=!!opts.reduced;
@@ -28,53 +30,8 @@ S.add(sun);S.add(sun.target);
 const hemi=new THREE.HemisphereLight('#bcd3ea','#2a3a44',.55);S.add(hemi);
 const fogAbove=new THREE.Color('#9fb3c4'),fogBelow=new THREE.Color('#0f4a5a');
 S.fog=new THREE.Fog(fogAbove,120,1400);
-// ---------- ocean (Gerstner waves, damped around the hull, foam + wake)
-const ocean=new THREE.ShaderMaterial({fog:true,side:THREE.DoubleSide,transparent:false,
- uniforms:THREE.UniformsUtils.merge([THREE.UniformsLib.fog,{t:{value:0},sunDir:{value:sunDir},deep:{value:new THREE.Color('#0b2a3a')},shallow:{value:new THREE.Color('#1f5f72')},skyc:{value:new THREE.Color('#a8bfd0')},camY:{value:10}}]),
- vertexShader:`
- #include <fog_pars_vertex>
- uniform float t; varying vec3 wp; varying float foam; varying float hullD;
- vec3 gw(vec2 p,vec2 d,float A,float L,float sp,inout vec3 tg,inout vec3 bt){float k=6.2831/L;float c=sqrt(9.8/k);vec2 D=normalize(d);float f=k*(dot(D,p)-c*sp*t);float a=A;
-  tg+=vec3(-D.x*D.x*(a*k*sin(f)),D.x*(a*k*cos(f)),-D.x*D.y*(a*k*sin(f)));bt+=vec3(-D.x*D.y*(a*k*sin(f)),D.y*(a*k*cos(f)),-D.y*D.y*(a*k*sin(f)));
-  return vec3(D.x*a*cos(f),a*sin(f),D.y*a*cos(f));}
- void main(){vec3 p=(modelMatrix*vec4(position,1.)).xyz;vec2 q=p.xz+vec2(0.,t*2.2);
-  float e=length(vec2(p.x/3.6,p.z/15.));hullD=e;float damp=smoothstep(.9,2.4,e);
-  vec3 tg=vec3(1.,0.,0.),bt=vec3(0.,0.,1.);vec3 o=vec3(0.);
-  o+=gw(q,vec2(.3,1.),.55,38.,1.,tg,bt);o+=gw(q,vec2(-.6,.8),.32,21.,1.,tg,bt);o+=gw(q,vec2(.9,.4),.18,11.,1.1,tg,bt);o+=gw(q,vec2(-.2,-1.),.09,6.,1.2,tg,bt);
-  p+=o*mix(.25,1.,damp);foam=o.y;wp=p;
-  vec4 mvPosition=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mvPosition;
-  #include <fog_vertex>
- }`,
- fragmentShader:`
- #include <fog_pars_fragment>
- uniform float t; uniform vec3 sunDir,deep,shallow,skyc; uniform float camY; varying vec3 wp; varying float foam; varying float hullD;
- float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
- float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
- void main(){if(length(vec2(wp.x/2.9,wp.z/12.2))<1.)discard;vec3 N=normalize(cross(dFdx(wp),dFdy(wp)));if(N.y<0.)N=-N;
-  vec2 q=wp.xz*vec2(1.,1.)+vec2(0.,t*2.2);
-  N=normalize(N+vec3(n(q*1.7)-.5,0.,n(q*1.7+9.)-.5)*.18);
-  vec3 V=normalize(cameraPosition-wp);float fr=pow(1.-max(dot(N,V),0.),4.);
-  vec3 col=mix(deep,shallow,clamp(foam*.6+.35,0.,1.));col=mix(col,skyc,fr*.75);
-  vec3 H=normalize(V+sunDir);col+=vec3(1.,.85,.6)*pow(max(dot(N,H),0.),220.)*2.2;
-  // hull foam + bow wave + stern wake
-  float rim=smoothstep(1.18,.98,hullD)*smoothstep(.85,.98,hullD);
-  float bow=smoothstep(-12.,-16.,wp.z)*exp(-abs(abs(wp.x)-(-wp.z-13.)*.36)*1.2)*step(wp.z,-12.);
-  float wakez=wp.z-13.;float wake=step(0.,wakez)*exp(-abs(wp.x)/(1.4+wakez*.22))*exp(-wakez*.018);
-  float kel=step(0.,wakez)*exp(-abs(abs(wp.x)-wakez*.36)*.9)*exp(-wakez*.02);
-  float fn=n(q*3.1+t*.3)*.6+n(q*7.3)*.4;
-  float fm=clamp((rim*1.1+bow*.9+wake*.75+kel*.6)*smoothstep(.3,.75,fn)+smoothstep(.55,.9,foam)*.25*fn,0.,1.);
-  col=mix(col,vec3(.9,.94,.95),fm);
-  if(camY<${WATER.toFixed(2)}){col=mix(vec3(.25,.55,.6),vec3(.85,.95,.95),pow(max(dot(-N,V),0.),2.));}
-  gl_FragColor=vec4(col,1.);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
-  #include <fog_fragment>
- }`});
-ocean.extensions={derivatives:true};
-const og=new THREE.PlaneGeometry(1600,1600,Q==='high'?360:220,Q==='high'?360:220);og.rotateX(-Math.PI/2);
-// concentrate vertices near the ship: remap radius
-{const p=og.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i);const r=Math.hypot(x,z)/800;const k=Math.pow(r,2.2)*800/(r*800+1e-6);p.setX(i,x*k);p.setZ(i,z*k)}}
-const sea=new THREE.Mesh(og,ocean);sea.position.y=WATER;S.add(sea);
+// ---------- ocean (shared Gerstner table: see ocean.js; the ship and spray read the same waves)
+const OC=createOcean({sunDir,water:WATER,segments:Q==='high'?360:220});const ocean=OC.material;const sea=OC.mesh;S.add(sea);
 // ---------- seabed (sand, rocks, kelp, caustics)
 const sandTex=(()=>{const c=document.createElement('canvas');c.width=c.height=512;const g=c.getContext('2d');g.fillStyle='#8a8266';g.fillRect(0,0,512,512);
  for(let i=0;i<9000;i++){const v=Math.random();g.fillStyle=`rgba(${v<.5?'60,55,40':'200,190,160'},${Math.random()*.18})`;g.fillRect(Math.random()*512,Math.random()*512,2,2)}
@@ -100,6 +57,8 @@ const fishG=new THREE.ConeGeometry(.12,.55,6);fishG.rotateX(Math.PI/2);const fis
 const FN=90,fish=new THREE.InstancedMesh(fishG,fishM,FN);under.add(fish);const fishP=[...Array(FN)].map((_,i)=>({a:Math.random()*6.28,r:4+Math.random()*3,y:SEABED+5+Math.random()*4,s:.4+Math.random()*.25,o:Math.random()*6}));
 // ---------- the ship
 const shipG=new THREE.Group();S.add(shipG);
+const buoy=makeBuoy(),spray=createSpray({count:Q==='high'?900:450,water:WATER});S.add(spray.points);let sprayQ=1;
+
 const SH=buildShip(shipG,R);
 // merge static meshes per material to keep draw calls low
 {shipG.updateMatrixWorld(true);const byMat=new Map(),dyn=new Set();shipG.traverse(o=>{if(o.userData.dynamic)o.traverse(c=>dyn.add(c))});const kill=[];
@@ -213,11 +172,11 @@ function goIntro(){st.mode='intro';st.chapter=null;st.tw=null;st.anchorTarget=0;
 const labels=opts.labels||{};
 function project(v){const w=shipWorld(new THREE.Vector3(...v));w.project(cam);return [(w.x+1)/2*innerWidth,(1-w.y)/2*innerHeight,w.z]}
 // ---------- loop
-let vc=innerWidth/2;let last=performance.now(),run=true,frames=0,slow=0;const clock0=performance.now();
+let tier=0;let vc=innerWidth/2;let last=performance.now(),run=true,frames=0,slow=0;const clock0=performance.now();
 function frame(now){if(!run)return;const dt=Math.min(.05,(now-last)/1000);last=now;const t=(now-clock0)/1000;
- ocean.uniforms.t.value=t;caustU.value=t*.5;kelpU.value=t;
+ OC.update(t,cam.position.y);caustU.value=t*.5;kelpU.value=t;
  // ship motion (roll, pitch, heave)
- shipG.rotation.z=Math.sin(t*.52)*.022;shipG.rotation.x=Math.sin(t*.37+1)*.010;shipG.position.y=Math.sin(t*.8)*.07;
+ if(reduced){shipG.rotation.z=shipG.rotation.x=shipG.position.y=0}else{buoy.update(t,dt);buoy.apply(shipG);spray.update(dt,shipG,buoy,t,cam,R.domElement.height,sprayQ)}
  // crew + captain
  crew.forEach(c=>c.fn(c.p,t));{const pp=SH.half(5.9)+.6;const a=new THREE.Vector3(SH.half(5.9)+.35,1.3,5.9),b=new THREE.Vector3(pp+1.1,WATER-shipG.position.y,5.9+Math.sin(t)*.1);fline.geometry.setFromPoints([a,b])}
  if(cap.path.length){const [x,z]=cap.path[0];const tx=x,tz=z,ty=yAt(tz);const d=Math.hypot(tx-cap.pos.x,tz-cap.pos.z);const sp=(st.tw?2.6:1.6)*dt;
@@ -247,7 +206,7 @@ function frame(now){if(!run)return;const dt=Math.min(.05,(now-last)/1000);last=n
  {const want=opts.viewCenter?opts.viewCenter(st.mode==='intro'?(st.p>.6?'nav':'intro'):'chapter'):innerWidth/2;vc+= (want-vc)*Math.min(1,dt*3);
   cam.setViewOffset(innerWidth,innerHeight,innerWidth/2-vc,0,innerWidth,innerHeight)}
  // underwater state
- const below=cam.position.y<WATER;ocean.uniforms.camY.value=cam.position.y;under.visible=below||st.chapter==='beginnings';
+ const below=cam.position.y<WATER;under.visible=below||st.chapter==='beginnings';
  S.fog.color.copy(below?fogBelow:fogAbove);S.fog.near=below?1:120;S.fog.far=below?60:1400;sky.visible=!below;R.setClearColor(below?fogBelow:'#000');sun.intensity=below?.9:3.2;
  for(let i=0;i<FN;i++){const f=fishP[i];const a=f.a+t*f.s;const m=new THREE.Matrix4();const x=3.8+Math.cos(a)*f.r,z=-11+Math.sin(a)*f.r;m.makeRotationY(-a);m.setPosition(x,f.y+Math.sin(t+f.o)*.3,z);fish.setMatrixAt(i,m)}fish.instanceMatrix.needsUpdate=true;
  sun.target.position.set(0,0,0);
@@ -256,7 +215,11 @@ function frame(now){if(!run)return;const dt=Math.min(.05,(now-last)/1000);last=n
  // labels in overhead navigation
  if(opts.onLabels){const show=st.mode==='intro'&&st.p>.92;opts.onLabels(show?Object.keys(CH).map(k=>{const [x,y]=project(CH[k].spot);return {k,x,y}}):null)}
  // adaptive quality: if frames are slow for long, drop pixel ratio
- frames++;if(dt>.045)slow++;if(frames%120===0){if(slow>60&&R.getPixelRatio()>1){R.setPixelRatio(1);R.setSize(innerWidth,innerHeight)}slow=0}
+ frames++;if(dt>.045)slow++;if(frames%120===0){if(slow>60){ // sustained slow frames: step down one tier at a time (pixel ratio -> half spray -> no shadows -> no spray)
+   if(tier<1&&R.getPixelRatio()>1){R.setPixelRatio(1);R.setSize(innerWidth,innerHeight);tier=1}
+   else if(tier<2){sprayQ=.5;tier=2}
+   else if(tier<3){sun.castShadow=false;sun.shadow.map&&sun.shadow.map.dispose();sun.shadow.map=null;tier=3;R.shadowMap.needsUpdate=true}
+   else if(tier<4){sprayQ=.08;tier=4}}slow=0}
  requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
 addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();R.setSize(innerWidth,innerHeight)});

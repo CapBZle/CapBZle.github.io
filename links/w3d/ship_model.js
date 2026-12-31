@@ -29,13 +29,14 @@ function deckDraw(g,w,h,bump){const pw=.17*pxm;const cols=Math.ceil(w/pw);
   // worn walking lane
   const gr=g.createLinearGradient(w*.35,0,w*.65,0);gr.addColorStop(0,'rgba(170,150,120,0)');gr.addColorStop(.5,'rgba(170,150,120,.10)');gr.addColorStop(1,'rgba(170,150,120,0)');g.fillStyle=gr;g.fillRect(0,0,w,h)}}
 const deckMap=canvasTex(DW,DH,(g,w,h)=>{seed=11;deckDraw(g,w,h,false)});const deckBump=grayTex(DW,DH,(g,w,h)=>{seed=11;deckDraw(g,w,h,true)});
-const deckMat=new THREE.MeshStandardMaterial({map:deckMap,bumpMap:deckBump,bumpScale:1.6,roughness:.88,metalness:0});
+// the grey plank map doubles as roughness (seams/tar glossier, nails matte) and ambient occlusion (seams and nail holes darker)
+const deckMat=new THREE.MeshStandardMaterial({map:deckMap,bumpMap:deckBump,bumpScale:1.6,roughnessMap:deckBump,roughness:1.7,aoMap:deckBump,aoMapIntensity:.7,metalness:0});
 function woodTex(col,dark,seedv,w=256,h=256){return canvasTex(w,h,(g)=>{seed=seedv;g.fillStyle=col;g.fillRect(0,0,w,h);for(let i=0;i<40;i++){g.strokeStyle=`rgba(${dark},${RR(.1,.3)})`;g.lineWidth=RR(.5,2);g.beginPath();const y=RR(0,h);g.moveTo(0,y);for(let x=0;x<w;x+=16)g.lineTo(x,y+Math.sin(x*.05+i)*RR(1,3));g.stroke()}
  for(let i=0;i<20;i++){g.fillStyle=`rgba(${dark},${RR(.05,.15)})`;g.beginPath();g.arc(RR(0,w),RR(0,h),RR(3,18),0,7);g.fill()}},true)}
-const oak=new THREE.MeshStandardMaterial({map:woodTex('#6b5038','30,20,12',3),roughness:.85});
-const oakL=new THREE.MeshStandardMaterial({map:woodTex('#8a6c4c','40,28,16',4),roughness:.8});
-const oakD=new THREE.MeshStandardMaterial({map:woodTex('#45321f','20,12,6',5),roughness:.9});
-const tarred=new THREE.MeshStandardMaterial({map:woodTex('#24201b','0,0,0',6),roughness:.7});
+const oak=(()=>{const t=woodTex('#6b5038','30,20,12',3);return new THREE.MeshStandardMaterial({map:t,bumpMap:t,bumpScale:.9,roughness:.85})})();
+const oakL=(()=>{const t=woodTex('#8a6c4c','40,28,16',4);return new THREE.MeshStandardMaterial({map:t,bumpMap:t,bumpScale:.9,roughness:.8})})();
+const oakD=(()=>{const t=woodTex('#45321f','20,12,6',5);return new THREE.MeshStandardMaterial({map:t,bumpMap:t,bumpScale:.9,roughness:.9})})();
+const tarred=(()=>{const t=woodTex('#24201b','0,0,0',6);return new THREE.MeshStandardMaterial({map:t,bumpMap:t,bumpScale:.9,roughness:.7})})();
 const iron=new THREE.MeshStandardMaterial({color:'#34383a',roughness:.75,metalness:.6,map:canvasTex(128,128,g=>{seed=8;g.fillStyle='#3a3e40';g.fillRect(0,0,128,128);for(let i=0;i<60;i++){g.fillStyle=`rgba(${rnd()<.6?'120,70,40':'20,20,20'},${RR(.1,.35)})`;g.beginPath();g.arc(RR(0,128),RR(0,128),RR(2,10),0,7);g.fill()}},true)});
 const brass=new THREE.MeshStandardMaterial({color:'#a8854e',roughness:.38,metalness:.9,map:canvasTex(128,128,g=>{seed=9;g.fillStyle='#b08c55';g.fillRect(0,0,128,128);for(let i=0;i<40;i++){g.fillStyle=`rgba(${rnd()<.5?'70,90,60':'60,45,25'},${RR(.1,.35)})`;g.beginPath();g.arc(RR(0,128),RR(0,128),RR(3,14),0,7);g.fill()}},true)});
 const ropeTex=canvasTex(64,256,g=>{g.fillStyle='#8c7550';g.fillRect(0,0,64,256);g.strokeStyle='rgba(50,36,20,.7)';g.lineWidth=5;for(let y=-64;y<320;y+=14){g.beginPath();g.moveTo(0,y);g.lineTo(64,y+40);g.stroke()}},true);

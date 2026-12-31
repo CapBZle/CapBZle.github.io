@@ -23,7 +23,7 @@ canvas{display:block}
 <div id="stage"><nav id="links" aria-label="Links"></nav></div>
 <div id="hint"><b>Captain Akbar, PhD</b>Scroll to come aboard ↓</div>
 <button id="skip" type="button">Skip to links</button>
-<script type="importmap">{"imports":{"three":"./w3d/three.module.min.js"}}</script>
+<script type="importmap">{"imports":{"three":"./w3d/three.module.min.js","three/addons/":"../gs/w3d/addons/"}}</script>
 <script type="module">
 const S0='https://capbzle.github.io/';
 // name, address, deck x, deck z (bow is negative)
@@ -40,23 +40,33 @@ try{await start()}catch(e){console.error(e);stage.classList.add('plain');documen
 
 async function start(){
 const THREE=await import('three');const {buildShip}=await import('./w3d/ship_model.js');
-const R=new THREE.WebGLRenderer({antialias:true,alpha:true});R.setPixelRatio(Math.min(devicePixelRatio||1,1.75));
+// shared with the CV page: one wave table drives the sea shader, the ship's pitch/roll/heave and the spray
+const [{Sky},{createOcean,makeBuoy,waveHeight},{createSpray}]=await Promise.all([import('three/addons/objects/Sky.js'),import('../gs/w3d/ocean.js'),import('../gs/w3d/spray.js')]);
+const WATER=-.55,coarse=matchMedia('(pointer:coarse)').matches||Math.min(innerWidth,innerHeight)<600;
+let tier=coarse?1:0;                       // quality tiers: 0 high, 1 phone, 2 low, 3 minimal (only ever steps down, so it can't flip-flop)
+const PR=[Math.min(devicePixelRatio||1,1.75),Math.min(devicePixelRatio||1,1.25),1,.8],SHADOW=[2048,1024,1024,0],SPRAYQ=[1,.5,.25,0];
+const R=new THREE.WebGLRenderer({antialias:!coarse,powerPreference:'high-performance'});R.setPixelRatio(PR[tier]);
+R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=.6;R.outputColorSpace=THREE.SRGBColorSpace;
 R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;stage.prepend(R.domElement);
-const S=new THREE.Scene(),cam=new THREE.PerspectiveCamera(40,1,.1,2000);
-S.add(new THREE.HemisphereLight('#dbe9ff','#6a5238',2.1));
-const sun=new THREE.DirectionalLight('#ffe0b0',3);sun.position.set(18,40,14);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+const S=new THREE.Scene(),cam=new THREE.PerspectiveCamera(40,1,.1,4000);
+// procedural sky -> image-based lighting (no HDRI download needed) so the wood, brass and canvas pick up real sky colour
+const sky=new Sky();sky.scale.setScalar(3000);S.add(sky);
+const su=sky.material.uniforms;su.turbidity.value=5;su.rayleigh.value=1.5;su.mieCoefficient.value=.005;su.mieDirectionalG.value=.85;
+const sunDir=new THREE.Vector3().setFromSphericalCoords(1,THREE.MathUtils.degToRad(90-24),THREE.MathUtils.degToRad(215));su.sunPosition.value.copy(sunDir);
+{const pm=new THREE.PMREMGenerator(R);S.environment=pm.fromScene(sky,0,.1,4000).texture;S.environmentIntensity=.7;pm.dispose()}
+S.fog=new THREE.Fog('#a9bccb',160,1300);
+S.add(new THREE.HemisphereLight('#bcd3ea','#4a3a2a',.7));
+const sun=new THREE.DirectionalLight('#ffd9a8',3.4);sun.position.copy(sunDir).multiplyScalar(60);sun.castShadow=true;sun.shadow.mapSize.set(SHADOW[tier]||1024,SHADOW[tier]||1024);
 Object.assign(sun.shadow.camera,{left:-24,right:24,top:24,bottom:-24,near:1,far:100});sun.shadow.bias=-.0005;sun.shadow.normalBias=.03;S.add(sun);
 const ship=new THREE.Group();S.add(ship);buildShip(ship,R);
-// sea
-const wc=document.createElement('canvas');wc.width=wc.height=256;{const g=wc.getContext('2d');g.fillStyle='#17607f';g.fillRect(0,0,256,256);
-for(let i=0;i<500;i++){g.strokeStyle=Math.random()<.5?'#ffffff14':'#00203022';g.lineWidth=2;const x=Math.random()*256,y=Math.random()*256;g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+9,y-5,x+18,y);g.stroke()}}
-const wt=new THREE.CanvasTexture(wc);wt.wrapS=wt.wrapT=THREE.RepeatWrapping;wt.repeat.set(70,70);wt.colorSpace=THREE.SRGBColorSpace;
-const sea=new THREE.Mesh(new THREE.PlaneGeometry(900,900),new THREE.MeshStandardMaterial({map:wt,roughness:.9}));sea.rotation.x=-Math.PI/2;sea.position.y=-.55;sea.receiveShadow=true;S.add(sea);
+// sea: shared Gerstner shader, foam and wake (see gs/w3d/ocean.js)
+const OC=createOcean({sunDir,water:WATER,segments:coarse?140:220});S.add(OC.mesh);
+const buoy=makeBuoy(),spray=createSpray({count:coarse?400:800,water:WATER});S.add(spray.points);
 // flag pole on top of the main mast
 const PZ=1.35,TOP=26.4,FY=24.4;
 const wood=new THREE.MeshStandardMaterial({color:'#6b4a2a',roughness:.8});
-const pole=new THREE.Mesh(new THREE.CylinderGeometry(.11,.15,TOP-19,12),wood);pole.position.set(0,(TOP+19)/2,PZ);S.add(pole);
-const knob=new THREE.Mesh(new THREE.SphereGeometry(.22,14,10),new THREE.MeshStandardMaterial({color:'#d9a93a',metalness:.6,roughness:.35}));knob.position.set(0,TOP,PZ);S.add(knob);
+const pole=new THREE.Mesh(new THREE.CylinderGeometry(.11,.15,TOP-19,12),wood);pole.position.set(0,(TOP+19)/2,PZ);ship.add(pole);
+const knob=new THREE.Mesh(new THREE.SphereGeometry(.22,14,10),new THREE.MeshStandardMaterial({color:'#d9a93a',metalness:.6,roughness:.35}));knob.position.set(0,TOP,PZ);ship.add(knob);
 // the flag: black cloth with the emblem, unlit so it stays black, folds shaded by vertex colour
 const img=new Image();img.src='./myflag.webp';await img.decode();
 const fc=document.createElement('canvas');fc.width=1024;fc.height=900;{const g=fc.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,1024,900);
@@ -66,7 +76,7 @@ const ft=new THREE.CanvasTexture(fc);ft.colorSpace=THREE.SRGBColorSpace;ft.aniso
 const NX=90,NY=80,geo=new THREE.PlaneGeometry(1,1,NX,NY),P=geo.attributes.position,UV=geo.attributes.uv;
 const grid=[];for(let i=0;i<P.count;i++)grid.push([P.getX(i)+.5,P.getY(i)]);
 const col=new Float32Array(P.count*3);geo.setAttribute('color',new THREE.BufferAttribute(col,3));
-const flag=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:ft,vertexColors:true,side:THREE.DoubleSide,transparent:true}));flag.frustumCulled=false;S.add(flag);
+const flag=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:ft,vertexColors:true,side:THREE.DoubleSide,transparent:true,toneMapped:false}));flag.frustumCulled=false;ship.add(flag);
 const FW=4.6,FH=4.04,T=Math.tan(20*Math.PI/180);
 let W,H,near={};
 function size(){W=innerWidth;H=innerHeight;R.setSize(W,H);cam.aspect=W/H;cam.updateProjectionMatrix();
@@ -75,10 +85,18 @@ function size(){W=innerWidth;H=innerHeight;R.setSize(W,H);cam.aspect=W/H;cam.upd
 addEventListener('resize',size);size();
 const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const sm=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)},mix=(a,b,t)=>a+(b-a)*t;
-const v=new THREE.Vector3(),tgt=new THREE.Vector3();let p=0;
+const v=new THREE.Vector3(),tgt=new THREE.Vector3(),qS=new THREE.Quaternion(),tmpP=new THREE.Vector3(),tmpT=new THREE.Vector3();let p=0,prev=0,slowN=0,lastStep=0,ring=[];
+// adaptive quality: rolling frame time; step down a tier if it stays slow, never back up
+function stepDown(now){if(tier>=3||now-lastStep<3000)return;tier++;lastStep=now;R.setPixelRatio(PR[tier]);R.setSize(W,H);
+ if(!SHADOW[tier]){sun.castShadow=false}else if(sun.shadow.map&&sun.shadow.mapSize.x!==SHADOW[tier]){sun.shadow.mapSize.set(SHADOW[tier],SHADOW[tier]);sun.shadow.map.dispose();sun.shadow.map=null}}
 R.setAnimationLoop(now=>{
+ const dt=prev?Math.min(.05,(now-prev)/1000):.016;prev=now;
+ if(!still&&prev){ring.push(dt);if(ring.length>90){ring.shift();const avg=ring.reduce((a,b)=>a+b,0)/ring.length;if(avg>.026&&(++slowN>30)){stepDown(now);slowN=0;ring=[]}else if(avg<=.026)slowN=0}}
  const want=scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight);p+=(want-p)*(still?1:.09);
  const t=still?0:now/1000;
+ // the hull rides the same waves the sea shader draws
+ if(!still){buoy.update(t,dt);buoy.apply(ship)}
+ OC.update(t,cam.position.y);ship.updateMatrixWorld();
  const out=sm(.02,.24,p),down=sm(.2,.66,p),over=sm(.58,.9,p);
  // cloth: fills the screen at first, becomes a normal flag as we pull back
  const w=mix(near.w,FW,out),h=mix(near.h,FH,out),emW=mix(near.emW,FW*.98,out),emH=emW*900/1024,amp=mix(.035,.075,out);
@@ -99,12 +117,16 @@ R.setAnimationLoop(now=>{
  tgt.lerp(v.set(0,2,-2.4),over);
  const D=mix(sideD,fit,over),el=over*Math.PI/2,az=mix(0,.5,down)*(1-over);
  cam.position.set(tgt.x+Math.sin(az)*Math.cos(el)*D,tgt.y+Math.sin(el)*D,tgt.z+Math.cos(az)*Math.cos(el)*D);
- cam.up.set(0,Math.cos(el),-Math.sin(el));cam.lookAt(tgt);cam.updateMatrixWorld();
+ cam.up.set(0,Math.cos(el),-Math.sin(el));
+ // until we swing overhead the camera rides with the ship (flag close-up and side view sway with the swell)
+ {const b=(1-over)*(still?0:1);if(b>.001){tmpP.copy(cam.position);tmpT.copy(tgt);ship.localToWorld(tmpP);ship.localToWorld(tmpT);cam.position.lerp(tmpP,b);tgt.lerp(tmpT,b);ship.getWorldQuaternion(qS);cam.up.lerp(v.copy(cam.up).applyQuaternion(qS),b).normalize()}}
+ cam.lookAt(tgt);cam.updateMatrixWorld();
  const show=sm(.86,.97,p);
- L.forEach(([, ,x,z],i)=>{v.set(x,2,z).project(cam);const a=els[i],hw=a.offsetWidth/2+6;
+ L.forEach(([, ,x,z],i)=>{ship.localToWorld(v.set(x,2,z));v.project(cam);const a=els[i],hw=a.offsetWidth/2+6;
   const px=Math.min(W-hw,Math.max(hw,(v.x+1)/2*W)),py=(1-v.y)/2*H;
   a.style.transform=`translate(${px}px,${py+(1-show)*20}px) translate(-50%,-50%)`;a.style.opacity=show;a.style.visibility=show>.02?'visible':'hidden'});
  hint.style.opacity=1-sm(0,.07,p);skip.style.visibility=show>.5?'hidden':'visible';
+ if(!still)spray.update(dt,ship,buoy,t,cam,R.domElement.height,SPRAYQ[tier]);
  R.render(S,cam);
 });
 // keyboard users: focusing a hidden link jumps to the deck
