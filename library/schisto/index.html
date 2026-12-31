@@ -831,7 +831,7 @@ window.act=async function(choice){
 window.initNet=async function(){
   try{
     if(typeof Peer==='undefined') throw 0;
-    let uid=lsGet('sl_uid'); if(!uid){ uid='u'+Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4); lsSet('sl_uid',uid) }
+    let uid=null; try{uid=sessionStorage.getItem('sl_uid')}catch(e){} if(!uid){ uid='u'+Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4); try{sessionStorage.setItem('sl_uid',uid)}catch(e){} }
     NET.db={peer:true}; NET.me=uid; NET.myName=lsGet('sl_nick')||''; NET.canWrite=true;
   }catch(e){}
   if($('setup').style.display!=='none'&&$('setup').dataset.tab==='online'&&!NET.code) showSetup(true);
