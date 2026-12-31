@@ -16,6 +16,7 @@ canvas{display:block}
 #links a{position:absolute;left:0;top:0;white-space:nowrap;padding:9px 14px;border-radius:99px;background:#f0e2c2;color:#2a1c0e;border:2px solid #8a6a3a;text-decoration:none;box-shadow:0 4px 12px #000a;opacity:0;visibility:hidden;z-index:2}
 #links a.main{background:#f2a33a;border-color:#fff;font-size:17px;padding:12px 20px}
 #links a:hover,#links a:focus-visible{background:#fff;outline:3px solid #f2a33a}
+#dbg{position:fixed;left:8px;top:8px;z-index:4;font:11px/1.3 monospace;background:#000a;color:#9f9;padding:4px 7px;border-radius:6px;pointer-events:none}
 #stage.plain{overflow:auto;background:#123B2D;padding:70px 20px}
 .plain #links a{position:static;display:block;opacity:1;visibility:visible;max-width:360px;margin:0 auto 12px;text-align:center}
 </style></head><body>
@@ -40,36 +41,136 @@ try{await start()}catch(e){console.error(e);stage.classList.add('plain');documen
 
 async function start(){
 const THREE=await import('three');const {buildShip}=await import('./w3d/ship_model.js');
-const R=new THREE.WebGLRenderer({antialias:true,alpha:true});R.setPixelRatio(Math.min(devicePixelRatio||1,1.75));
-R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.05;R.outputColorSpace=THREE.SRGBColorSpace;stage.prepend(R.domElement);
+const params=new URLSearchParams(location.search);
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+// ---- quality tiers: 2 high, 1 medium, 0 low. Chosen by measured frame time (see the loop), never by user agent.
+const forced=params.has('q')?Math.max(0,Math.min(2,+params.get('q'))):null;
+let tier=forced!==null?forced:((matchMedia('(pointer:coarse)').matches||innerWidth<700)?1:2);
+const TIERS=[{pr:1,shadow:512,waves:2,spray:0,birds:0,cloth:false},{pr:1.25,shadow:1024,waves:3,spray:60,birds:3,cloth:true},{pr:1.75,shadow:2048,waves:4,spray:130,birds:6,cloth:true}];
+const R=new THREE.WebGLRenderer({antialias:tier>0,alpha:true,powerPreference:'high-performance'});
+R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.05;R.outputColorSpace=THREE.SRGBColorSpace;
+R.setPixelRatio(Math.min(devicePixelRatio||1,TIERS[tier].pr));stage.prepend(R.domElement);
 const S=new THREE.Scene(),cam=new THREE.PerspectiveCamera(40,1,.1,2000);
-// procedural sky: also used as the reflected environment (stands in for an HDRI)
-const sk=document.createElement('canvas');sk.width=1024;sk.height=512;{const g=sk.getContext('2d');const gr=g.createLinearGradient(0,0,0,512);
-gr.addColorStop(0,'#2f6aa8');gr.addColorStop(.38,'#79aedb');gr.addColorStop(.5,'#f3dcb4');gr.addColorStop(.52,'#6aa3b4');gr.addColorStop(1,'#1d5a77');g.fillStyle=gr;g.fillRect(0,0,1024,512);
-const sg=g.createRadialGradient(640,200,4,640,200,170);sg.addColorStop(0,'#fffbe8');sg.addColorStop(.12,'#ffe9b8aa');sg.addColorStop(1,'#ffe9b800');g.fillStyle=sg;g.fillRect(0,0,1024,512);
-for(let i=0;i<46;i++){const x=Math.random()*1024,y=40+Math.random()*150,w=60+Math.random()*160;const cg=g.createRadialGradient(x,y,2,x,y,w);cg.addColorStop(0,'#ffffffcc');cg.addColorStop(1,'#ffffff00');g.save();g.translate(x,y);g.scale(1,.22);g.translate(-x,-y);g.fillStyle=cg;g.fillRect(x-w,y-w,2*w,2*w);g.restore()}}
-const skyT=new THREE.CanvasTexture(sk);skyT.mapping=THREE.EquirectangularReflectionMapping;skyT.colorSpace=THREE.SRGBColorSpace;
-S.background=skyT;S.environment=skyT;S.environmentIntensity=.9;S.fog=new THREE.Fog('#bcd3dd',180,620);
+
+// ---- ONE sun, ONE wind, ONE wave field, ONE clock. Everything below reads from these.
+const SUN=new THREE.Vector3(.453,.423,-.785).normalize();          // front-right, 25 degrees up: glints on the water, rim light on the ship
+const WV=[[.80,.60,38,.45,.30],[-.50,.87,21,.28,.34],[.95,-.30,13,.15,.40],[-.20,-.98,9.5,.07,.45]]; // dirX, dirZ, wavelength, amplitude, steepness
+for(const w of WV){const l=Math.hypot(w[0],w[1]);w[0]/=l;w[1]/=l}
+const AMP=WV.reduce((a,w)=>a+w[3],0),TS=.55;                       // TS: sea time scale (a calm sea)
+const waveH=(x,z,t,n=4)=>{let h=0;for(let i=0;i<n;i++){const [dx,dz,Lw,a]=WV[i];const k=2*Math.PI/Lw;h+=a*Math.sin(k*(dx*x+dz*z)-Math.sqrt(9.8*k)*t*TS)}return h};
+
+// ---- sky: procedural gradient + fbm clouds + horizon haze + sun, used for background AND reflections
+function makeSky(){
+ const W=768,H=384,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d'),im=g.createImageData(W,H),d=im.data;
+ let sd=12345;const rn=()=>{sd=(sd*16807)%2147483647;return sd/2147483647};
+ const gr=new Float32Array(65536);for(let i=0;i<65536;i++)gr[i]=rn();
+ const vn=(x,y)=>{const xi=Math.floor(x),yi=Math.floor(y),xf=x-xi,yf=y-yi,a=gr[((yi&255)<<8)|(xi&255)],b=gr[((yi&255)<<8)|((xi+1)&255)],c2=gr[(((yi+1)&255)<<8)|(xi&255)],d2=gr[(((yi+1)&255)<<8)|((xi+1)&255)],u=xf*xf*(3-2*xf),v=yf*yf*(3-2*yf);return a+(b-a)*u+(c2-a)*v+(a-b-c2+d2)*u*v};
+ const fbm=(x,y)=>{let s=0,a=.5;for(let o=0;o<5;o++){s+=a*vn(x,y);x=x*2.03+17.3;y=y*2.03+9.1;a*=.5}return s};
+ const ss=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)};
+ const mx=(a,b,t)=>a+(b-a)*t;
+ const Z=[47,106,168],M=[121,174,219],Hz=[214,226,232],Sea=[29,90,119];
+ for(let y=0;y<H;y++){const el=(.5-y/H)*Math.PI;const se=Math.sin(el);
+  for(let x=0;x<W;x++){const az=(x/W-.5)*2*Math.PI;
+   const dx=Math.cos(az)*Math.cos(el),dy=se,dz=Math.sin(az)*Math.cos(el);
+   let r,gg,b;
+   if(el>=0){const t=Math.pow(se,.55);const m=Math.min(1,t*1.6),zt=Math.max(0,(t-.35)/.65);
+    r=mx(Hz[0],M[0],m);gg=mx(Hz[1],M[1],m);b=mx(Hz[2],M[2],m);r=mx(r,Z[0],zt);gg=mx(gg,Z[1],zt);b=mx(b,Z[2],zt);
+    // clouds on a plane overhead: perspective-correct, thinning into haze at the horizon
+    const tt=1/(se+.09),cx=Math.cos(az)*tt*1.5+3,cz=Math.sin(az)*tt*1.5+5;
+    const den=fbm(cx,cz),cov=ss(.50,.80,den);
+    const lit=Math.min(1,Math.max(0,.55+(den-fbm(cx+.12,cz+.12*(dz>0?1:-1)))*4));
+    const cr=mx(150,255,lit),cg=mx(160,252,lit),cb=mx(178,246,lit);
+    const ca=cov*ss(0,.07,se)*.92;
+    r=mx(r,cr,ca);gg=mx(gg,cg,ca);b=mx(b,cb,ca);
+   }else{const t=Math.min(1,-se*3);r=mx(Hz[0]*.85,Sea[0],t);gg=mx(Hz[1]*.85,Sea[1],t);b=mx(Hz[2]*.85,Sea[2],t)}
+   // horizon haze (warmer toward the sun) and the sun itself
+   const sunc=dx*SUN.x+dy*SUN.y+dz*SUN.z,haze=Math.exp(-Math.abs(se)*11)*.55;
+   r=mx(r,235+20*Math.max(0,sunc),haze*.9);gg=mx(gg,226+12*Math.max(0,sunc),haze*.9);b=mx(b,215-10*Math.max(0,sunc),haze*.9);
+   const glow=Math.pow(Math.max(sunc,0),48)*.55+Math.pow(Math.max(sunc,0),700)*4;
+   r+=255*glow;gg+=236*glow;b+=190*glow;
+   const i=(y*W+x)*4;d[i]=Math.min(255,r);d[i+1]=Math.min(255,gg);d[i+2]=Math.min(255,b);d[i+3]=255}}
+ g.putImageData(im,0,0);
+ const t=new THREE.CanvasTexture(c);t.mapping=THREE.EquirectangularReflectionMapping;t.colorSpace=THREE.SRGBColorSpace;return t}
+const skyT=makeSky();
+S.background=skyT;S.environment=skyT;S.environmentIntensity=.9;S.fog=new THREE.Fog('#d3e0e7',140,430);
 S.add(new THREE.HemisphereLight('#dbe9ff','#6a5238',.9));
-const sun=new THREE.DirectionalLight('#ffe0b0',2.6);sun.position.set(18,40,14);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.radius=4;
-Object.assign(sun.shadow.camera,{left:-24,right:24,top:24,bottom:-24,near:1,far:100});sun.shadow.bias=-.0005;sun.shadow.normalBias=.03;S.add(sun);
+const sun=new THREE.DirectionalLight('#ffe0b0',2.8);sun.position.copy(SUN).multiplyScalar(60);sun.castShadow=true;sun.shadow.mapSize.set(TIERS[tier].shadow,TIERS[tier].shadow);
+Object.assign(sun.shadow.camera,{left:-26,right:26,top:26,bottom:-26,near:1,far:130});sun.shadow.bias=-.0005;sun.shadow.normalBias=.03;S.add(sun);
+const fill=new THREE.DirectionalLight('#bcd2ff',.55);fill.position.set(-20,18,30);S.add(fill); // cool sky fill from the camera side, no shadow
 const ship=new THREE.Group();S.add(ship);buildShip(ship,R);
-// sea
+
+// ---- sea: Gerstner waves in the vertex shader (same function as waveH above), fresnel, foam, hull foam, wake, sun glints
 const wc=document.createElement('canvas');wc.width=wc.height=256;{const g=wc.getContext('2d');g.fillStyle='#17607f';g.fillRect(0,0,256,256);
 for(let i=0;i<500;i++){g.strokeStyle=Math.random()<.5?'#ffffff14':'#00203022';g.lineWidth=2;const x=Math.random()*256,y=Math.random()*256;g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+9,y-5,x+18,y);g.stroke()}}
 const wt=new THREE.CanvasTexture(wc);wt.wrapS=wt.wrapT=THREE.RepeatWrapping;wt.repeat.set(70,70);wt.colorSpace=THREE.SRGBColorSpace;
-// procedural height noise -> normal map
 const N=256,hh=new Float32Array(N*N);{const oct=[[3,1],[7,.5],[15,.25],[31,.12]];const ph=oct.map(()=>[Math.random()*6.28,Math.random()*6.28]);
 for(let y=0;y<N;y++)for(let x=0;x<N;x++){let v=0;oct.forEach(([f,a],k)=>{v+=a*(Math.sin((x/N)*6.2832*f+ph[k][0]+Math.sin((y/N)*6.2832*(f/2|0||1))*1.4)*Math.cos((y/N)*6.2832*f+ph[k][1]));});hh[y*N+x]=v}}
-const nc=document.createElement('canvas');nc.width=nc.height=N;{const g=nc.getContext('2d'),im=g.createImageData(N,N);for(let y=0;y<N;y++)for(let x=0;x<N;x++){const l=hh[y*N+(x+N-1)%N],r_=hh[y*N+(x+1)%N],u_=hh[((y+N-1)%N)*N+x],d=hh[((y+1)%N)*N+x];let nx=(l-r_)*2.2,ny=(u_-d)*2.2,nz=1;const m=Math.hypot(nx,ny,nz);nx/=m;ny/=m;nz/=m;const i=(y*N+x)*4;im.data[i]=(nx*.5+.5)*255;im.data[i+1]=(ny*.5+.5)*255;im.data[i+2]=(nz*.5+.5)*255;im.data[i+3]=255}g.putImageData(im,0,0)}
-const nt=new THREE.CanvasTexture(nc);nt.wrapS=nt.wrapT=THREE.RepeatWrapping;nt.repeat.set(60,60);
-const sea=new THREE.Mesh(new THREE.PlaneGeometry(900,900),new THREE.MeshStandardMaterial({map:wt,normalMap:nt,normalScale:new THREE.Vector2(.55,.55),roughness:.28,metalness:.05,envMapIntensity:1.2}));sea.rotation.x=-Math.PI/2;sea.position.y=-.55;sea.receiveShadow=true;S.add(sea);
-// flag pole on top of the main mast
+let hmin=1e9,hmax=-1e9;for(const v of hh){hmin=Math.min(hmin,v);hmax=Math.max(hmax,v)}
+const nc=document.createElement('canvas');nc.width=nc.height=N;const kc=document.createElement('canvas');kc.width=kc.height=N;
+{const g=nc.getContext('2d'),im=g.createImageData(N,N),g2=kc.getContext('2d'),im2=g2.createImageData(N,N);
+ for(let y=0;y<N;y++)for(let x=0;x<N;x++){const l=hh[y*N+(x+N-1)%N],r_=hh[y*N+(x+1)%N],u_=hh[((y+N-1)%N)*N+x],d=hh[((y+1)%N)*N+x];let nx=(l-r_)*2.2,ny=(u_-d)*2.2,nz=1;const m=Math.hypot(nx,ny,nz);nx/=m;ny/=m;nz/=m;const i=(y*N+x)*4;
+  im.data[i]=(nx*.5+.5)*255;im.data[i+1]=(ny*.5+.5)*255;im.data[i+2]=(nz*.5+.5)*255;im.data[i+3]=255;
+  const nv=(hh[y*N+x]-hmin)/(hmax-hmin)*255;im2.data[i]=im2.data[i+1]=im2.data[i+2]=nv;im2.data[i+3]=255}
+ g.putImageData(im,0,0);g2.putImageData(im2,0,0)}
+const nt=new THREE.CanvasTexture(nc);nt.wrapS=nt.wrapT=THREE.RepeatWrapping;nt.repeat.set(60,60);nt.anisotropy=8;wt.anisotropy=8;
+const noiseT=new THREE.CanvasTexture(kc);noiseT.wrapS=noiseT.wrapT=THREE.RepeatWrapping;
+const SU={uTime:{value:0},uN:{value:4},uW:{value:WV.map(w=>new THREE.Vector4(w[0],w[1],2*Math.PI/w[2],w[3]))},uQ:{value:WV.map(w=>w[4])},uAmp:{value:AMP},uNoise:{value:noiseT},uHaze:{value:new THREE.Color('#bcd3dc')},uSunV:{value:new THREE.Vector3()}};
+const seaMat=new THREE.MeshStandardMaterial({map:wt,normalMap:nt,normalScale:new THREE.Vector2(.32,.32),roughness:.26,metalness:.05,envMapIntensity:1.25});
+seaMat.onBeforeCompile=sh=>{Object.assign(sh.uniforms,SU);
+ sh.vertexShader=sh.vertexShader.replace('#include <common>',`#include <common>
+ uniform float uTime,uN,uAmp;uniform vec4 uW[4];uniform float uQ[4];
+ varying float vFoam;varying vec3 vWP;varying float vFade;`)
+ .replace('#include <beginnormal_vertex>',`vec3 gp=vec3(position.x,0.,position.z);
+ float fade=1.-smoothstep(110.,170.,length(gp.xz));vFade=fade;
+ float hrad=length(vec2(gp.x/4.6,(gp.z+1.5)/18.));fade*=mix(.25,1.,smoothstep(1.0,2.4,hrad));
+ vec3 disp=vec3(0.);vec3 gn=vec3(0.,1.,0.);
+ for(int i=0;i<4;i++){if(float(i)>=uN)break;vec2 dr=uW[i].xy;float k=uW[i].z,a=uW[i].w*fade,q=uQ[i];
+  float ph=k*dot(dr,gp.xz)-sqrt(9.8*k)*uTime*${TS.toFixed(2)};float s=sin(ph),c=cos(ph);
+  disp.x+=q*a*dr.x*c;disp.z+=q*a*dr.y*c;disp.y+=a*s;
+  gn.x-=dr.x*k*a*c;gn.z-=dr.y*k*a*c;gn.y-=q*k*a*s;}
+ vec3 objectNormal=normalize(gn);
+ vFoam=(smoothstep(.17,.27,length(gn.xz))*.55+smoothstep(.82,1.,disp.y/uAmp)*.4)*fade;
+ vWP=gp+disp;
+ #ifdef USE_TANGENT
+ vec3 objectTangent=vec3(tangent.xyz);
+ #endif`)
+ .replace('#include <begin_vertex>','vec3 transformed=position+disp;');
+ sh.fragmentShader=sh.fragmentShader.replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n normal=normalize(mix(normal,nonPerturbedNormal,smoothstep(35.,150.,length(vViewPosition))));').replace('#include <common>',`#include <common>
+ uniform float uTime;uniform sampler2D uNoise;uniform vec3 uHaze;uniform vec3 uSunV;
+ varying float vFoam;varying vec3 vWP;varying float vFade;`)
+ .replace('#include <opaque_fragment>',`{
+ vec3 Vv=normalize(vViewPosition);
+ float fre=pow(1.-clamp(dot(normal,Vv),0.,1.),4.);
+ outgoingLight=mix(outgoingLight,uHaze,fre*.30);
+ float n1=texture2D(uNoise,vWP.xz*.045+vec2(uTime*.012,-uTime*.008)).r;
+ float n2=texture2D(uNoise,vWP.xz*.13-vec2(uTime*.02,0.)).r;
+ float foam=vFoam*smoothstep(.5,.82,n1*.4+n2*.7);
+ vec2 hp=vec2(vWP.x/4.4,(vWP.z+1.5)/17.4);float hr=length(hp);
+ float ring=(1.-smoothstep(1.03,1.32,hr))*smoothstep(.93,1.05,hr)*(.25+.75*n2);
+ float wz=vWP.z-13.;float wk=smoothstep(0.,4.,wz)*(1.-smoothstep(0.,1.,abs(vWP.x)/(2.4+wz*.07)))*(1.-smoothstep(4.,46.,wz))*smoothstep(.3,.7,n1*.7+n2*.4)*.75;
+ float f=clamp(foam+ring*.8+wk,0.,1.)*vFade;
+ outgoingLight=mix(outgoingLight,vec3(.94,.97,1.),f*.72);
+ vec3 Rv=reflect(-Vv,normal);
+ float gl=pow(max(dot(Rv,uSunV),0.),420.)*(.3+n2)*.6;
+ outgoingLight+=vec3(1.,.9,.7)*gl*(1.-f);
+ }
+ #include <opaque_fragment>`);};
+seaMat.customProgramCacheKey=()=>'gerstner-sea-1';
+const SEG=224,SIZE=400;
+const sg=new THREE.PlaneGeometry(SIZE,SIZE,SEG,SEG);sg.rotateX(-Math.PI/2);
+{const uv=sg.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*SIZE/900,uv.getY(i)*SIZE/900)}   // same texel density as the far plane
+const sea=new THREE.Mesh(sg,seaMat);sea.position.y=-.8;sea.receiveShadow=true;sea.frustumCulled=false;S.add(sea);
+// far sea beyond the wave grid (kept: it carries the horizon); pushed behind the wave mesh with a polygon offset
+const farMat=new THREE.MeshStandardMaterial({map:wt,normalMap:nt,normalScale:new THREE.Vector2(.32,.32),roughness:.26,metalness:.05,envMapIntensity:1.25,polygonOffset:true,polygonOffsetFactor:2,polygonOffsetUnits:2});
+farMat.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n normal=normalize(mix(normal,nonPerturbedNormal,smoothstep(35.,150.,length(vViewPosition))));')};
+farMat.customProgramCacheKey=()=>'far-sea-1';
+const far=new THREE.Mesh(new THREE.PlaneGeometry(900,900),farMat);far.rotation.x=-Math.PI/2;far.position.y=-.8;far.receiveShadow=true;S.add(far);
+
+// ---- flag pole + flag ride on the ship, so they sway with it
 const PZ=1.35,TOP=26.4,FY=24.4;
 const wood=new THREE.MeshStandardMaterial({color:'#6b4a2a',roughness:.8});
-const pole=new THREE.Mesh(new THREE.CylinderGeometry(.11,.15,TOP-19,12),wood);pole.position.set(0,(TOP+19)/2,PZ);S.add(pole);
-const knob=new THREE.Mesh(new THREE.SphereGeometry(.22,14,10),new THREE.MeshStandardMaterial({color:'#d9a93a',metalness:.6,roughness:.35}));knob.position.set(0,TOP,PZ);S.add(knob);
-// the flag: black cloth with the emblem, unlit so it stays black, folds shaded by vertex colour
+const pole=new THREE.Mesh(new THREE.CylinderGeometry(.11,.15,TOP-19,12),wood);pole.position.set(0,(TOP+19)/2,PZ);ship.add(pole);
+const knob=new THREE.Mesh(new THREE.SphereGeometry(.22,14,10),new THREE.MeshStandardMaterial({color:'#d9a93a',metalness:.6,roughness:.35}));knob.position.set(0,TOP,PZ);ship.add(knob);
 const img=new Image();img.src='./myflag.webp';await img.decode();
 const fc=document.createElement('canvas');fc.width=1024;fc.height=900;{const g=fc.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,1024,900);
 g.drawImage(img,img.width*.02,img.height*.02,img.width*.96,img.height*.96,20,18,984,864);
@@ -78,49 +179,115 @@ const ft=new THREE.CanvasTexture(fc);ft.colorSpace=THREE.SRGBColorSpace;ft.aniso
 const NX=90,NY=80,geo=new THREE.PlaneGeometry(1,1,NX,NY),P=geo.attributes.position,UV=geo.attributes.uv;
 const grid=[];for(let i=0;i<P.count;i++)grid.push([P.getX(i)+.5,P.getY(i)]);
 const col=new Float32Array(P.count*3);geo.setAttribute('color',new THREE.BufferAttribute(col,3));
-const flag=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:ft,vertexColors:true,side:THREE.DoubleSide,transparent:true}));flag.frustumCulled=false;S.add(flag);
+const flag=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:ft,vertexColors:true,side:THREE.DoubleSide,transparent:true}));flag.frustumCulled=false;ship.add(flag);
 const FW=4.6,FH=4.04,T=Math.tan(20*Math.PI/180);
+
+// ---- cloth: a coarse Verlet grid (pinned to the pole, wind + gravity + distance constraints) drives the flag's folds,
+//      blended with the analytic ripple so the flag always stays readable
+const CX=22,CY=18,AS=FH/FW,CP=new Float32Array(CX*CY*3);
+for(let j=0;j<CY;j++)for(let i=0;i<CX;i++){const k=(j*CX+i)*3;CP[k]=i/(CX-1);CP[k+1]=j/(CY-1)*AS;CP[k+2]=0}
+const crx=1/(CX-1),cry=AS/(CY-1);
+const ccon=(a,b,r)=>{const dx=CP[b]-CP[a],dy=CP[b+1]-CP[a+1],dz=CP[b+2]-CP[a+2],d=Math.hypot(dx,dy,dz)||1e-6,f=(d-r)/d;
+ const sa=(a%(CX*3)===0)?0:1,sb=(b%(CX*3)===0)?0:1,s=sa+sb;if(!s)return;const wa=sa/s,wb=sb/s;
+ CP[a]+=dx*f*wa;CP[a+1]+=dy*f*wa;CP[a+2]+=dz*f*wa;CP[b]-=dx*f*wb;CP[b+1]-=dy*f*wb;CP[b+2]-=dz*f*wb};
+const CPV=new Float32Array(CX*CY*3);CPV.set(CP);
+function clothStepV(dt,t){const d2=dt*dt;
+ for(let j=0;j<CY;j++)for(let i=1;i<CX;i++){const k=(j*CX+i)*3,x=CP[k],y=CP[k+1],z=CP[k+2];
+  const g=.75+.25*Math.sin(t*.9+x*2)+.12*Math.sin(t*2.3+y*5),ph=8*x-6*t+2.4*y;
+  const ax=9*g,ay=-.7,az=3.2*g*Math.sin(ph)+.6*Math.sin(t*3.1+x*9+y*4);
+  const px=CPV[k],py=CPV[k+1],pz=CPV[k+2];CPV[k]=x;CPV[k+1]=y;CPV[k+2]=z;
+  CP[k]=x+(x-px)*.96+ax*d2;CP[k+1]=y+(y-py)*.96+ay*d2;CP[k+2]=z+(z-pz)*.96+az*d2}
+ for(let it=0;it<6;it++){for(let j=0;j<CY;j++)for(let i=0;i<CX;i++){if(i<CX-1)ccon((j*CX+i)*3,(j*CX+i+1)*3,crx);if(j<CY-1)ccon((j*CX+i)*3,((j+1)*CX+i)*3,cry)}
+  for(let j=0;j<CY;j++){const k=j*CX*3;CP[k]=0;CP[k+1]=j/(CY-1)*AS;CP[k+2]=0}}}
+const CI=grid.map(([u,v])=>{const fi=u*(CX-1),fj=(v+.5)*(CY-1),i0=Math.min(CX-2,Math.floor(fi)),j0=Math.min(CY-2,Math.floor(fj));return [i0,j0,fi-i0,fj-j0]});
+const zbuf=new Float32Array(P.count);
+let clothT=0,clothAcc=0;
+
+// ---- particles: bow spray (pooled) and a few seabirds
+function dotTex(){const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'#fff');r.addColorStop(.4,'#ffffffaa');r.addColorStop(1,'#fff0');g.fillStyle=r;g.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)}
+const MAXSP=130,spPos=new Float32Array(MAXSP*3),spVel=new Float32Array(MAXSP*3),spLife=new Float32Array(MAXSP);
+for(let i=0;i<MAXSP;i++){spPos[i*3+1]=-99;spLife[i]=0}
+const spGeo=new THREE.BufferGeometry();spGeo.setAttribute('position',new THREE.BufferAttribute(spPos,3));
+const spray=new THREE.Points(spGeo,new THREE.PointsMaterial({map:dotTex(),size:.9,transparent:true,opacity:.7,depthWrite:false,color:'#eef6ff',sizeAttenuation:true}));spray.frustumCulled=false;ship.add(spray);
+let spawnAcc=0;
+const birds=[];const bm=new THREE.MeshBasicMaterial({color:'#f2f0ea',side:THREE.DoubleSide,fog:true});
+function wingGeo(side){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array([0,0,-.25,side*1.6,0,.1,0,0,.35]),3));g.computeVertexNormals();return g}
+for(let i=0;i<6;i++){const b=new THREE.Group();const wl=new THREE.Mesh(wingGeo(-1),bm),wr=new THREE.Mesh(wingGeo(1),bm);b.add(wl,wr);b.userData={wl,wr,r:45+Math.random()*60,h:13+Math.random()*22,ph:Math.random()*6.28,sp:.05+Math.random()*.05,fl:Math.random()*6.28};S.add(b);birds.push(b)}
+
+// ---- viewport / camera
 let W,H,near={};
 function size(){W=innerWidth;H=innerHeight;R.setSize(W,H);cam.aspect=W/H;cam.updateProjectionMatrix();
- const D=Math.max(FH*1.5/(2*T),FW*1.55/(2*T*W/H));
- near={D,w:FW,h:FH,emW:FW*.98}}
+ const D=Math.max(FH*1.5/(2*T),FW*1.55/(2*T*W/H));near={D,w:FW,h:FH,emW:FW*.98}}
 addEventListener('resize',size);size();
-const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const sm=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)},mix=(a,b,t)=>a+(b-a)*t;
-const v=new THREE.Vector3(),tgt=new THREE.Vector3();let p=0;
+const v=new THREE.Vector3(),tgt=new THREE.Vector3(),sunV=new THREE.Vector3();
+let p=0,last=0,hp=0,hr=0,hy=0,ftAcc=0,ftN=0,okN=0,dbg=null;
+if(params.has('debug')){dbg=document.createElement('div');dbg.id='dbg';document.body.append(dbg)}
+function setTier(t){tier=t;const q=TIERS[t];R.setPixelRatio(Math.min(devicePixelRatio||1,q.pr));R.setSize(W,H);
+ if(sun.shadow.mapSize.x!==q.shadow){sun.shadow.mapSize.set(q.shadow,q.shadow);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}}
+ SU.uN.value=q.waves;spray.visible=q.spray>0;birds.forEach((b,i)=>b.visible=i<q.birds)}
+setTier(tier);
 R.setAnimationLoop(now=>{
- const want=scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight);p+=(want-p)*(still?1:.09);
+ const dt=last?Math.min(.1,(now-last)/1000):.016;last=now;
+ // adaptive quality from measured frame time (hysteresis: drop fast, climb slowly). ?q=N pins a tier.
+ if(forced===null&&!document.hidden){ftAcc+=dt;ftN++;
+  if(ftN>=90){const avg=ftAcc/ftN*1000;ftAcc=0;ftN=0;
+   if(avg>30&&tier>0){setTier(tier-1);okN=0}else if(avg<17){okN++;if(okN>=6&&tier<2){setTier(tier+1);okN=0}}else okN=0}}
+ const q=TIERS[tier];
+ const want=scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight);p+=(want-p)*(still?1:1-Math.exp(-dt*5.5));
  const t=still?0:now/1000;
+ SU.uTime.value=t;sunV.copy(SUN).transformDirection(cam.matrixWorldInverse);SU.uSunV.value.copy(sunV);
  const out=sm(.02,.24,p),down=sm(.2,.66,p),over=sm(.58,.9,p);
- if(!still){nt.offset.set(t*.0016,t*.0011);wt.offset.set(-t*.0009,t*.0007);ship.rotation.z=Math.sin(t*.7)*.012;ship.rotation.x=Math.sin(t*.53+1)*.008;ship.position.y=Math.sin(t*.9)*.12}
- // cloth: fills the screen at first, becomes a normal flag as we pull back
- const w=mix(near.w,FW,out),h=mix(near.h,FH,out),emW=mix(near.emW,FW*.98,out),emH=emW*900/1024,amp=.085;
+ // ship rides the SAME waves: heave, pitch and roll from heights under bow, stern, port and starboard
+ if(!still){const n=q.waves,hb=waveH(0,-15,t,n),hs=waveH(0,14,t,n),hP=waveH(-3.6,0,t,n),hS=waveH(3.6,0,t,n),hc=waveH(0,0,t,n);
+  const ms=1-.65*over,k=1-Math.exp(-dt*2.6);
+  hp+=(Math.max(-.05,Math.min(.05,Math.atan2(hb-hs,29)*1.1))*ms-hp)*k;hr+=(Math.max(-.035,Math.min(.035,Math.atan2(hS-hP,7.2)*.5))*ms-hr)*k;hy+=(hc*.7*ms-hy)*k;
+  ship.rotation.set(hp,0,hr);ship.position.y=hy}
+ ship.updateMatrixWorld(true);
+ // cloth: fixed 60 Hz steps; low tier uses the analytic ripple only
+ if(!still&&q.cloth){clothAcc+=dt;let n=0;while(clothAcc>=1/60&&n<3){clothT+=1/60;clothStepV(1/60,clothT);clothAcc-=1/60;n++}if(n===3)clothAcc=0}
+ const w=FW,h=FH,emW=FW*.98,emH=emW*900/1024,amp=mix(.045,.075,out)*1.0,ct=still?0:clothT;
+ const useCloth=q.cloth&&!still;
  for(let i=0;i<P.count;i++){const [u,y0]=grid[i],x=u*w,y=y0*h;const pin=Math.min(1,u*2.5);
-  const a=u*9-t*3.6+y0*2.2,b=u*17-t*5.4-y0*5;const z=(Math.sin(a)+.35*Math.sin(b))*amp*w*pin*.55;
-  P.setXYZ(i,.12+x,FY+y-(still?0:Math.sin(t*1.7+u*4)*.05*u*out),PZ+z);
-  UV.setXY(i,(x-w/2)/emW+.5,y/emH+.5);
-  const s=Math.min(1.5,Math.max(.12,.85+.65*Math.cos(a)*pin+.25*Math.cos(b)*pin));col[i*3]=col[i*3+1]=col[i*3+2]=s;
-  }
+  const a=u*9-ct*3.6+y0*2.2,b=u*17-ct*5.4-y0*5;let z=(Math.sin(a)+.35*Math.sin(b))*amp*w*pin*.55,px=x,py=y;
+  if(useCloth){const [i0,j0,tx,ty]=CI[i];const k00=(j0*CX+i0)*3,k10=k00+3,k01=k00+CX*3,k11=k01+3;
+   const bl=(o)=>(CP[k00+o]*(1-tx)+CP[k10+o]*tx)*(1-ty)+(CP[k01+o]*(1-tx)+CP[k11+o]*tx)*ty;
+   const sx=bl(0),sy=bl(1),sz=bl(2);
+   z=z*.55+sz*w*.9*pin;px=x+(sx-u)*w*.8*pin;py=y+(sy-(y0+.5)*AS)*(h/AS)*.8*pin}
+  zbuf[i]=z;
+  P.setXYZ(i,.12+px,FY+py-(still?0:Math.sin(t*1.7+u*4)*.05*u*out*.6),PZ+z);
+  UV.setXY(i,(x-w/2)/emW+.5,y/emH+.5)}
+ // fold shading from the real slope of the cloth
+ for(let j=0;j<=NY;j++)for(let i=0;i<=NX;i++){const id=j*(NX+1)+i,zl=zbuf[j*(NX+1)+Math.max(0,i-1)],zr=zbuf[j*(NX+1)+Math.min(NX,i+1)],slope=(zr-zl)/(2/NX*w);
+  const s=Math.min(1.5,Math.max(.12,.85+.9*slope*Math.min(1,grid[id][0]*2.5)));col[id*3]=col[id*3+1]=col[id*3+2]=s}
  P.needsUpdate=UV.needsUpdate=geo.attributes.color.needsUpdate=true;
- // the flag would be edge-on from above, so fade it out on the way up
  flag.material.opacity=1-sm(.3,.75,over);flag.visible=flag.material.opacity>.01;
- // camera: close-up, pull back, ride down the pole, swing overhead
+ // camera: close-up, pull back, ride down the pole, swing overhead. The target is in ship space so the flag stays framed while the ship sways.
  const cx=.12+w/2;
  const sideD=mix(mix(near.D,17,out),mix(26,34,Math.max(0,1-W/H)),down);
  tgt.set(mix(cx,mix(1.6,0,down),out),mix(mix(FY,FY-1.2,out),5,down),PZ);
- const fit=Math.max(33/(2*T),15/(2*T*W/H)); // whole ship, bow up
- tgt.lerp(v.set(0,2,-2.4),over);
+ const fit=Math.max(33/(2*T),15/(2*T*W/H));
+ tgt.lerp(v.set(0,2,-2.4),over);ship.localToWorld(tgt);
  const D=mix(sideD,fit,over),el=over*Math.PI/2,az=mix(0,.5,down)*(1-over);
  cam.position.set(tgt.x+Math.sin(az)*Math.cos(el)*D,tgt.y+Math.sin(el)*D,tgt.z+Math.cos(az)*Math.cos(el)*D);
  cam.up.set(0,Math.cos(el),-Math.sin(el));cam.lookAt(tgt);cam.updateMatrixWorld();
+ // spray at the bow, birds
+ if(q.spray>0&&!still){const bw=waveH(0,-15,t,q.waves),sl=Math.max(0,(bw-hy)*1.2);spawnAcc+=dt*(10+40*sl);
+  while(spawnAcc>=1){spawnAcc-=1;for(let k=0;k<q.spray;k++){if(spLife[k]<=0){spLife[k]=.5+Math.random()*.6;spPos[k*3]=(Math.random()-.5)*1.4;spPos[k*3+1]=-.3;spPos[k*3+2]=-15.4+Math.random()*.8;
+    spVel[k*3]=(Math.random()-.5)*2.4;spVel[k*3+1]=1.8+Math.random()*2.6;spVel[k*3+2]=-.6-Math.random()*1.2;break}}}
+  for(let k=0;k<q.spray;k++){if(spLife[k]>0){spLife[k]-=dt;spVel[k*3+1]-=9.8*dt;spPos[k*3]+=spVel[k*3]*dt;spPos[k*3+1]+=spVel[k*3+1]*dt;spPos[k*3+2]+=spVel[k*3+2]*dt;if(spLife[k]<=0)spPos[k*3+1]=-99}}
+  spGeo.attributes.position.needsUpdate=true;spray.material.opacity=.7*(1-over)}
+ birds.forEach((b,i)=>{if(!b.visible)return;const d=b.userData,a=d.ph+t*d.sp;b.position.set(Math.cos(a)*d.r,d.h+Math.sin(t*.3+i)*1.5,Math.sin(a)*d.r-20);b.rotation.y=-a-Math.PI/2;
+  const flap=still?0:Math.max(0,Math.sin(t*.4+d.fl))>.25?1:.15;const wv=Math.sin(t*9+d.fl)*.55*flap+.12;d.wl.rotation.z=wv;d.wr.rotation.z=-wv;b.scale.setScalar(1.8);b.visible=true});
+ // link buttons ride on the deck (ship space -> world -> screen)
  const show=sm(.86,.97,p);
- L.forEach(([, ,x,z],i)=>{v.set(x,2,z).project(cam);const a=els[i],hw=a.offsetWidth/2+6;
+ L.forEach(([, ,x,z],i)=>{v.set(x,2,z);ship.localToWorld(v);v.project(cam);const a=els[i],hw=a.offsetWidth/2+6;
   const px=Math.min(W-hw,Math.max(hw,(v.x+1)/2*W)),py=(1-v.y)/2*H;
   a.style.transform=`translate(${px}px,${py+(1-show)*20}px) translate(-50%,-50%)`;a.style.opacity=show;a.style.visibility=show>.02?'visible':'hidden'});
  hint.style.opacity=1-sm(0,.07,p);skip.style.visibility=show>.5?'hidden':'visible';
  R.render(S,cam);
+ if(dbg)dbg.textContent=`tier ${tier}${forced!==null?' (pinned)':''} | ${(dt*1000).toFixed(1)} ms | calls ${R.info.render.calls} | tris ${R.info.render.triangles} | spray ${spLife.filter(x=>x>0).length}`;
 });
-// keyboard users: focusing a hidden link jumps to the deck
 addEventListener('keydown',e=>{if(e.key==='Tab'&&scrollY<innerHeight*4)end()},{once:true});
 }
 </script></body></html>
