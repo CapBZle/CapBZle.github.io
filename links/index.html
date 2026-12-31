@@ -41,17 +41,29 @@ try{await start()}catch(e){console.error(e);stage.classList.add('plain');documen
 async function start(){
 const THREE=await import('three');const {buildShip}=await import('./w3d/ship_model.js');
 const R=new THREE.WebGLRenderer({antialias:true,alpha:true});R.setPixelRatio(Math.min(devicePixelRatio||1,1.75));
-R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;stage.prepend(R.domElement);
+R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.05;R.outputColorSpace=THREE.SRGBColorSpace;stage.prepend(R.domElement);
 const S=new THREE.Scene(),cam=new THREE.PerspectiveCamera(40,1,.1,2000);
-S.add(new THREE.HemisphereLight('#dbe9ff','#6a5238',2.1));
-const sun=new THREE.DirectionalLight('#ffe0b0',3);sun.position.set(18,40,14);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+// procedural sky: also used as the reflected environment (stands in for an HDRI)
+const sk=document.createElement('canvas');sk.width=1024;sk.height=512;{const g=sk.getContext('2d');const gr=g.createLinearGradient(0,0,0,512);
+gr.addColorStop(0,'#2f6aa8');gr.addColorStop(.38,'#79aedb');gr.addColorStop(.5,'#f3dcb4');gr.addColorStop(.52,'#6aa3b4');gr.addColorStop(1,'#1d5a77');g.fillStyle=gr;g.fillRect(0,0,1024,512);
+const sg=g.createRadialGradient(640,200,4,640,200,170);sg.addColorStop(0,'#fffbe8');sg.addColorStop(.12,'#ffe9b8aa');sg.addColorStop(1,'#ffe9b800');g.fillStyle=sg;g.fillRect(0,0,1024,512);
+for(let i=0;i<46;i++){const x=Math.random()*1024,y=40+Math.random()*150,w=60+Math.random()*160;const cg=g.createRadialGradient(x,y,2,x,y,w);cg.addColorStop(0,'#ffffffcc');cg.addColorStop(1,'#ffffff00');g.save();g.translate(x,y);g.scale(1,.22);g.translate(-x,-y);g.fillStyle=cg;g.fillRect(x-w,y-w,2*w,2*w);g.restore()}}
+const skyT=new THREE.CanvasTexture(sk);skyT.mapping=THREE.EquirectangularReflectionMapping;skyT.colorSpace=THREE.SRGBColorSpace;
+S.background=skyT;S.environment=skyT;S.environmentIntensity=.9;S.fog=new THREE.Fog('#bcd3dd',180,620);
+S.add(new THREE.HemisphereLight('#dbe9ff','#6a5238',.9));
+const sun=new THREE.DirectionalLight('#ffe0b0',2.6);sun.position.set(18,40,14);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.radius=4;
 Object.assign(sun.shadow.camera,{left:-24,right:24,top:24,bottom:-24,near:1,far:100});sun.shadow.bias=-.0005;sun.shadow.normalBias=.03;S.add(sun);
 const ship=new THREE.Group();S.add(ship);buildShip(ship,R);
 // sea
 const wc=document.createElement('canvas');wc.width=wc.height=256;{const g=wc.getContext('2d');g.fillStyle='#17607f';g.fillRect(0,0,256,256);
 for(let i=0;i<500;i++){g.strokeStyle=Math.random()<.5?'#ffffff14':'#00203022';g.lineWidth=2;const x=Math.random()*256,y=Math.random()*256;g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+9,y-5,x+18,y);g.stroke()}}
 const wt=new THREE.CanvasTexture(wc);wt.wrapS=wt.wrapT=THREE.RepeatWrapping;wt.repeat.set(70,70);wt.colorSpace=THREE.SRGBColorSpace;
-const sea=new THREE.Mesh(new THREE.PlaneGeometry(900,900),new THREE.MeshStandardMaterial({map:wt,roughness:.9}));sea.rotation.x=-Math.PI/2;sea.position.y=-.55;sea.receiveShadow=true;S.add(sea);
+// procedural height noise -> normal map
+const N=256,hh=new Float32Array(N*N);{const oct=[[3,1],[7,.5],[15,.25],[31,.12]];const ph=oct.map(()=>[Math.random()*6.28,Math.random()*6.28]);
+for(let y=0;y<N;y++)for(let x=0;x<N;x++){let v=0;oct.forEach(([f,a],k)=>{v+=a*(Math.sin((x/N)*6.2832*f+ph[k][0]+Math.sin((y/N)*6.2832*(f/2|0||1))*1.4)*Math.cos((y/N)*6.2832*f+ph[k][1]));});hh[y*N+x]=v}}
+const nc=document.createElement('canvas');nc.width=nc.height=N;{const g=nc.getContext('2d'),im=g.createImageData(N,N);for(let y=0;y<N;y++)for(let x=0;x<N;x++){const l=hh[y*N+(x+N-1)%N],r_=hh[y*N+(x+1)%N],u_=hh[((y+N-1)%N)*N+x],d=hh[((y+1)%N)*N+x];let nx=(l-r_)*2.2,ny=(u_-d)*2.2,nz=1;const m=Math.hypot(nx,ny,nz);nx/=m;ny/=m;nz/=m;const i=(y*N+x)*4;im.data[i]=(nx*.5+.5)*255;im.data[i+1]=(ny*.5+.5)*255;im.data[i+2]=(nz*.5+.5)*255;im.data[i+3]=255}g.putImageData(im,0,0)}
+const nt=new THREE.CanvasTexture(nc);nt.wrapS=nt.wrapT=THREE.RepeatWrapping;nt.repeat.set(60,60);
+const sea=new THREE.Mesh(new THREE.PlaneGeometry(900,900),new THREE.MeshStandardMaterial({map:wt,normalMap:nt,normalScale:new THREE.Vector2(.55,.55),roughness:.28,metalness:.05,envMapIntensity:1.2}));sea.rotation.x=-Math.PI/2;sea.position.y=-.55;sea.receiveShadow=true;S.add(sea);
 // flag pole on top of the main mast
 const PZ=1.35,TOP=26.4,FY=24.4;
 const wood=new THREE.MeshStandardMaterial({color:'#6b4a2a',roughness:.8});
@@ -70,8 +82,8 @@ const flag=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:ft,vertexColors:t
 const FW=4.6,FH=4.04,T=Math.tan(20*Math.PI/180);
 let W,H,near={};
 function size(){W=innerWidth;H=innerHeight;R.setSize(W,H);cam.aspect=W/H;cam.updateProjectionMatrix();
- const emW=Math.min(FW*.92,FH*1.1*W/H),vw=emW/.92,D=vw/(2*T*W/H),vh=2*D*T;
- near={D,w:Math.max(vw*1.18,FW*.6),h:Math.max(vh*1.18,FH*.6),emW:vw*.94}}
+ const D=Math.max(FH*1.5/(2*T),FW*1.55/(2*T*W/H));
+ near={D,w:FW,h:FH,emW:FW*.98}}
 addEventListener('resize',size);size();
 const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const sm=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)},mix=(a,b,t)=>a+(b-a)*t;
@@ -80,10 +92,11 @@ R.setAnimationLoop(now=>{
  const want=scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight);p+=(want-p)*(still?1:.09);
  const t=still?0:now/1000;
  const out=sm(.02,.24,p),down=sm(.2,.66,p),over=sm(.58,.9,p);
+ if(!still){nt.offset.set(t*.0016,t*.0011);wt.offset.set(-t*.0009,t*.0007);ship.rotation.z=Math.sin(t*.7)*.012;ship.rotation.x=Math.sin(t*.53+1)*.008;ship.position.y=Math.sin(t*.9)*.12}
  // cloth: fills the screen at first, becomes a normal flag as we pull back
- const w=mix(near.w,FW,out),h=mix(near.h,FH,out),emW=mix(near.emW,FW*.98,out),emH=emW*900/1024,amp=mix(.035,.075,out);
- for(let i=0;i<P.count;i++){const [u,y0]=grid[i],x=u*w,y=y0*h;const pin=mix(1,Math.min(1,u*2.5),out);
-  const a=u*9-t*4.2+y0*2.2,b=u*17-t*6.5-y0*5;const z=(Math.sin(a)+.35*Math.sin(b))*amp*w*pin*.55;
+ const w=mix(near.w,FW,out),h=mix(near.h,FH,out),emW=mix(near.emW,FW*.98,out),emH=emW*900/1024,amp=.085;
+ for(let i=0;i<P.count;i++){const [u,y0]=grid[i],x=u*w,y=y0*h;const pin=Math.min(1,u*2.5);
+  const a=u*9-t*3.6+y0*2.2,b=u*17-t*5.4-y0*5;const z=(Math.sin(a)+.35*Math.sin(b))*amp*w*pin*.55;
   P.setXYZ(i,.12+x,FY+y-(still?0:Math.sin(t*1.7+u*4)*.05*u*out),PZ+z);
   UV.setXY(i,(x-w/2)/emW+.5,y/emH+.5);
   const s=Math.min(1.5,Math.max(.12,.85+.65*Math.cos(a)*pin+.25*Math.cos(b)*pin));col[i*3]=col[i*3+1]=col[i*3+2]=s;
