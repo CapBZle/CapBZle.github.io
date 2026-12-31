@@ -535,6 +535,12 @@ html:not(.above)[data-look=pirate] .hship{opacity:0;transform:translate(-60px,12
 html.fly[data-look=pirate] #flyship{display:block;position:fixed;left:0;top:0;z-index:45;pointer-events:none;will-change:transform}
 #flyship img{display:block;width:100%;height:100%}
 html.fly.bob #flyship img{animation:hbob 6s ease-in-out infinite;transform-origin:50% 88%}
+html.fly.bob #flyship::before,html.fly.bob #flyship::after{content:"";position:absolute;left:6%;right:6%;bottom:9%;height:5%;border-radius:50%;pointer-events:none}
+html.fly.bob #flyship::before{background:radial-gradient(ellipse at 50% 50%,rgba(0,10,20,.55),rgba(0,10,20,0) 70%);filter:blur(3px);transform:translateY(40%) scaleX(1.05)}
+html.fly.bob #flyship::after{border:2px solid rgba(225,240,248,.55);filter:blur(1px);opacity:0;animation:hwake 5s ease-out infinite;transform-origin:50% 50%}
+@keyframes hwake{0%{opacity:.7;transform:scale(.7,.5)}100%{opacity:0;transform:scale(1.4,1.1)}}
+html.fly.bob #flyship img{-webkit-box-reflect:below -17% linear-gradient(transparent 62%,rgba(255,255,255,.16))}
+@media (prefers-reduced-motion:reduce){html.fly.bob #flyship::after{animation:none;opacity:0}}
 html.fly[data-look=pirate] #nav{background:transparent!important;border-right-color:transparent}
 html.fly[data-look=pirate] #nav::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:var(--np,1);background:#081d2d repeating-linear-gradient(170deg,transparent 0 22px,#ffffff06 22px 24px)}
 html.fly[data-look=pirate] #nav>*{opacity:var(--nl,1)}
@@ -1456,7 +1462,19 @@ function spawn(){const n=hullR.length;// along waterline both sides
  // stern wake
  for(let s=0;s<4;s++){const x=319+(Math.random()-.5)*300,y=2390+Math.random()*20;foam.push({x,y,vx:(x-319)*.004+(Math.random()-.5)*.4,vy:2.2+Math.random(),r:5+Math.random()*7,life:1,dec:.004+Math.random()*.004,wake:1})}}
 let raf=0,t0=performance.now(),off=0,lastSpawn=0;
+let Q=1,qAcc=0,qN=0,qLast=0;
 function water(T){if(!SW)return;off=(T*28)%256;sx.save();sx.fillStyle=pat;sx.translate(0,off);sx.fillRect(0,-off,SW,SHh+256);sx.restore();
+ // adaptive quality: measure real frame time, drop extra layers on slow devices
+ const nowP=performance.now();if(qLast){qAcc+=nowP-qLast;qN++;if(qN>=40){const avg=qAcc/qN;Q=avg>60?0:1;qAcc=0;qN=0}}qLast=nowP;
+ if(Q&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+  // second, slower wave layer drifting sideways at another scale: depth and parallax
+  sx.save();sx.globalAlpha=.55;sx.fillStyle=pat;sx.translate(-(T*9)%410,(T*13)%410);sx.scale(1.6,1.6);sx.fillRect(0,-256,SW/1.6+410,SHh/1.6+512);sx.restore();
+  // long swell: soft light and dark bands that travel across the whole water together with the ship's roll
+  for(let i=0;i<5;i++){const y=((T*34+i*SHh/5)%(SHh+160))-80;const gr=sx.createLinearGradient(0,y-60,0,y+60);const sw=Math.sin(T*.7+i*1.9)*.5+.5;gr.addColorStop(0,'rgba(180,215,235,0)');gr.addColorStop(.5,`rgba(180,215,235,${.035+.03*sw})`);gr.addColorStop(1,'rgba(180,215,235,0)');sx.fillStyle=gr;sx.fillRect(0,y-60,SW,120)}
+  // sun or moon glints: tiny twinkling highlights, denser on the lit side
+  sx.save();sx.globalCompositeOperation='lighter';const gc=night?'205,225,255':'255,236,190';
+  for(let i=0;i<46;i++){const hx=(Math.sin(i*127.1)*43758.5453)%1,hy=(Math.sin(i*311.7)*12543.12)%1;const x=Math.abs(hx)*SW,y=((Math.abs(hy)*SHh)+T*(14+i%5*4))%SHh;const tw=Math.max(0,Math.sin(T*(2.2+i%7*.45)+i*2.3));if(tw<.35)continue;sx.fillStyle=`rgba(${gc},${(.18*tw).toFixed(3)})`;sx.fillRect(x,y,2+tw*2.5,1.1)}
+  sx.restore()}
  // bow waves (Kelvin arms)
  sx.save();sx.translate(ox,oy);sx.scale(k,k);
  const [bx,by]=[319,330];for(const sd of [-1,1]){const g=sx.createLinearGradient(bx,by,bx+sd*500,by+1400);g.addColorStop(0,'rgba(235,245,250,.55)');g.addColorStop(1,'rgba(235,245,250,0)');sx.strokeStyle=g;
