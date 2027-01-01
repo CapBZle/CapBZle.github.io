@@ -25,14 +25,12 @@ canvas{display:block}
 #links a .ic{display:inline-block;min-width:22px;margin-right:8px;font:700 13px/1 Georgia,serif;text-align:center}
 #links a.main{background:#0a66c2;color:#fff}
 #dbg{position:fixed;left:8px;top:8px;z-index:4;font:11px/1.3 monospace;background:#000a;color:#9f9;padding:4px 7px;border-radius:6px;pointer-events:none}
-#vc{position:fixed;right:14px;bottom:14px;z-index:20;padding:9px 15px;border-radius:99px;background:#0f7a4d;color:#fff;border:2px solid #f0e2c2;font:600 14px Georgia,serif;text-decoration:none;box-shadow:0 4px 12px #000a}
 #stage.plain{overflow:auto;background:#123B2D;padding:70px 20px}
 .plain #links a{position:static;display:block;opacity:1;visibility:visible;max-width:360px;margin:0 auto 12px;text-align:center}
 </style></head><body>
 <div id="track"></div>
 <div id="flag0" aria-hidden="true" style="position:fixed;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;background:#1b2a3a;transition:opacity .9s ease;pointer-events:none"><img src="myflag.webp" alt="" style="width:88vw;height:88vh;object-fit:contain"></div>
 <div id="stage"><nav id="links" aria-label="Links"></nav></div>
-<a id="vc" href="captain-akbar.vcf" download="Captain Akbar (PhD).vcf">Save contact</a>
 <div id="hint"><b>Captain Akbar, PhD</b>Scroll to come aboard ↓</div>
 <button id="skip" type="button">Skip to links</button>
 <link rel="preload" as="image" href="myflag.webp">
@@ -48,10 +46,10 @@ const L0=[['LinkedIn','https://www.linkedin.com/in/captainakbarphd','in','#0a66c
 ['Book a meeting','https://koalendar.com/e/meet-with-dr-akbar-ganatra','\ud83d\udcc5','#1a73e8','#fff'],
 
 ['Ko-fi','https://ko-fi.com/captainakbarphd','\u2615','#ff5e5b','#fff'],['Bluesky','https://bsky.app/profile/captainakbarphd.bsky.social','\ud83e\udd8b','#0085ff','#fff'],
-['Instagram','https://www.instagram.com/pirateshavefeelingstoo','\ud83d\udcf7','#d62976','#fff'],['eBird','https://ebird.org/profile/NDM4MzQwNw','\ud83d\udc26','#2f8f3a','#fff']];
+['Instagram','https://www.instagram.com/pirateshavefeelingstoo','\ud83d\udcf7','#d62976','#fff'],['eBird','https://ebird.org/profile/NDM4MzQwNw','\ud83d\udc26','#2f8f3a','#fff'],['Save contact','captain-akbar.vcf','\ud83d\udcc7','#0f7a4d','#fff']];
 const L=L0.map((r,i,a)=>{const z=-10.5+i*(21.1/(a.length-1));const x=i===0?0:(i%2?-1.2:1.2);return [r[0],r[1],x,z,r[2],r[3],r[4]]});
 const stage=document.getElementById('stage'),nav=document.getElementById('links'),hint=document.getElementById('hint'),skip=document.getElementById('skip');
-const els=L.map(([n,u,,,ic,bg,fg],i)=>{const a=document.createElement('a');a.href=u;a.target='_blank';a.rel='noopener';a.style.background=bg;a.style.color=fg;a.style.borderColor=fg+'99';const b=document.createElement('b');b.textContent=ic;b.className='ic';const tx=document.createElement('span');tx.className='t';tx.textContent=n;a.append(b,tx);if(!i)a.className='main';nav.append(a);return a});
+const els=L.map(([n,u,,,ic,bg,fg],i)=>{const a=document.createElement('a');a.href=u;a.target='_blank';a.rel='noopener';if(/\.vcf$/.test(u)){a.removeAttribute('target');a.download='Captain Akbar (PhD).vcf'}a.style.background=bg;a.style.color=fg;a.style.borderColor=fg+'99';const b=document.createElement('b');b.textContent=ic;b.className='ic';const tx=document.createElement('span');tx.className='t';tx.textContent=n;a.append(b,tx);if(!i)a.className='main';nav.append(a);return a});
 const end=()=>scrollTo({top:document.documentElement.scrollHeight,behavior:'smooth'});
 skip.onclick=end;
 try{await start()}catch(e){console.error(e);window.__startErr=String(e&&e.stack||e).slice(0,300);const f0=document.getElementById('flag0');if(f0)f0.remove();stage.classList.add('plain');document.getElementById('track').remove();hint.remove();skip.remove();const er=document.createElement('pre');er.style.cssText='color:#f5d08a;font:11px/1.3 monospace;white-space:pre-wrap;max-width:360px;margin:20px auto;opacity:.8';er.textContent='Ship could not start: '+window.__startErr;stage.append(er)}
@@ -152,9 +150,9 @@ const S2=2.3,SCN=2.4;
 // 4 CV: the captain, hat and all, surveying the deck
 {const g=person('#1d3b66','#111');add(g,new THREE.CylinderGeometry(.34,.34,.05,14),M('#111'),0,1.33,0);place(4,g,S2);propAnim.push(t=>{g.rotation.y=Math.sin(t*.4)*.6;g.position.y+=0})}
 // 5 CV (PDF): cannon with cannonballs, recoils now and then
-{const g=new THREE.Group();const br=add(g,new THREE.CylinderGeometry(.16,.22,1.0,12),M('#2a2a2e',{metalness:.5,roughness:.4}),0,.4,0);br.rotation.x=Math.PI/2;[-1,1].forEach(k=>add(g,new THREE.CylinderGeometry(.22,.22,.1,14),M('#5a4220'),k*.3,.22,0).rotation.z=Math.PI/2);for(let k=0;k<3;k++)add(g,new THREE.SphereGeometry(.1,10,8),M('#222'),.6,.1,-.2+k*.2);place(5,g,S2);propAnim.push(t=>{const c=t%6,r=c<.25?Math.sin(c/.25*Math.PI):0;br.position.z=-r*.3})}
+{const g=new THREE.Group();const br=add(g,new THREE.LatheGeometry([[.1,-.5],[.15,-.46],[.2,-.2],[.18,.1],[.14,.34],[.12,.4],[.19,.46],[.17,.5],[.09,.5]].map(a=>new THREE.Vector2(a[0],a[1])),18),M('#2a2a2e',{metalness:.85,roughness:.5}),0,.4,0);br.rotation.x=Math.PI/2;[-1,1].forEach(k=>add(g,new THREE.CylinderGeometry(.22,.22,.1,14),M('#5a4220'),k*.3,.22,0).rotation.z=Math.PI/2);for(let k=0;k<3;k++)add(g,new THREE.SphereGeometry(.1,10,8),M('#222'),.6,.1,-.2+k*.2);place(5,g,S2);propAnim.push(t=>{const c=t%6,r=c<.25?Math.sin(c/.25*Math.PI):0;br.position.z=-r*.3})}
 // 6 Book a meeting: ship's bell, ringing
-{const g=new THREE.Group();add(g,new THREE.CylinderGeometry(.05,.05,1.1,8),M('#5a4220'),0,.55,0);const br=new THREE.Group();br.position.set(0,1.1,0);g.add(br);add(br,new THREE.CylinderGeometry(.12,.3,.36,14),M('#d9a93a',{metalness:.7,roughness:.35}),0,-.2,0);place(6,g,S2);propAnim.push(t=>{br.rotation.z=Math.sin(t*3)*.35*(.5+.5*Math.sin(t*.7))})}
+{const g=new THREE.Group();add(g,new THREE.CylinderGeometry(.05,.05,1.1,8),M('#5a4220'),0,.55,0);const br=new THREE.Group();br.position.set(0,1.1,0);g.add(br);{const bm=add(br,new THREE.LatheGeometry([[.03,.0],[.09,-.02],[.13,-.12],[.2,-.27],[.3,-.4],[.32,-.44],[.27,-.44],[.18,-.36],[.1,-.2],[.05,-.08]].map(a=>new THREE.Vector2(a[0],a[1])),20),M('#c9a23a',{metalness:.9,roughness:.32}),0,0,0);bm.material.side=THREE.DoubleSide;add(br,new THREE.SphereGeometry(.06,10,8),M('#2a2a2e',{metalness:.8}),0,-.42,0)}place(6,g,S2);propAnim.push(t=>{br.rotation.z=Math.sin(t*3)*.35*(.5+.5*Math.sin(t*.7))})}
 // 7 Ko-fi: a mug on a barrel, steaming
 {const g=new THREE.Group();add(g,new THREE.CylinderGeometry(.32,.3,.7,14),M('#6b4a2a'),0,.35,0);add(g,new THREE.CylinderGeometry(.16,.14,.24,14),M('#ff5e5b'),0,.82,0);const st=[0,1,2].map(k=>add(g,new THREE.SphereGeometry(.06,8,6),M('#ffffff',{transparent:true,opacity:.6}),0,1,0));place(7,g,S2);propAnim.push(t=>{st.forEach((m,k)=>{const q=((t*.5+k/3)%1);m.position.set(Math.sin(q*6+k)*.06,.95+q*.6,0);m.material.opacity=.6*(1-q);m.scale.setScalar(.7+q)})})}
 // 8 Bluesky: a blue parrot on a perch, bobbing and hopping
@@ -189,15 +187,17 @@ const place2=(i,g,dz,side,sc=SCN)=>{const [n,u,lx,z]=L[i];const zz=z+dz;g.positi
 // Instagram: glowing lantern
 {const g=new THREE.Group();add(g,new THREE.CylinderGeometry(.03,.03,1.3,6),M('#3a2a1a'),0,.65,0);const lm=add(g,new THREE.BoxGeometry(.3,.4,.3),M('#ffd890',{emissive:'#ff9a2a',emissiveIntensity:1.2,transparent:true,opacity:.9}),0,1.5,0);add(g,new THREE.ConeGeometry(.24,.16,4),M('#2a2a2e'),0,1.78,0).rotation.y=Math.PI/4;place2(9,g,1.9,S2);propAnim.push(t=>{lm.material.emissiveIntensity=1+Math.sin(t*9)*.25+Math.sin(t*13)*.15})}
 // GitHub: barrels with a hidden scroll popping up
-{const g=new THREE.Group(),wd=M('#6a4522');[[0,0],[.55,.1],[.25,.45]].forEach(([x,z],k)=>add(g,new THREE.CylinderGeometry(.24,.22,.6,12),wd,x,.3+(k==2?.5:0),z));const sc=add(g,new THREE.CylinderGeometry(.05,.05,.5,8),M('#efe3b8'),.25,1.4,.45);sc.rotation.z=Math.PI/2;place2(3,g,-1.9,S2);propAnim.push(t=>{sc.position.y=1.3+Math.sin(t*2)*.08;sc.rotation.y=t})}
+{const g=new THREE.Group(),wd=M('#6a4522');[[0,0],[.55,.1],[.25,.45]].forEach(([x,z],k)=>{const y=.3+(k==2?.5:0);add(g,new THREE.LatheGeometry([[.2,-.3],[.245,-.12],[.26,0],[.245,.12],[.2,.3]].map(a=>new THREE.Vector2(a[0],a[1])),16),wd,x,y,z);for(const hy of [-.2,.2])add(g,new THREE.TorusGeometry(.245-Math.abs(hy)*.2,.012,6,16),M('#2b2b30',{metalness:.85,roughness:.5}),x,y+hy,z).rotation.x=Math.PI/2});const sc=add(g,new THREE.CylinderGeometry(.05,.05,.5,8),M('#efe3b8'),.25,1.4,.45);sc.rotation.z=Math.PI/2;place2(3,g,-1.9,S2);propAnim.push(t=>{sc.position.y=1.3+Math.sin(t*2)*.08;sc.rotation.y=t})}
 // eBird: telescope on a tripod that extends toward the birds
 {const g=new THREE.Group(),br=M('#b8862b',{metalness:.8,roughness:.3}),wd=M('#5a3a1a');for(let k=0;k<3;k++){const a=k*2.094,l=tap(g,.02,.03,1.0,wd,Math.cos(a)*.18,.5,Math.sin(a)*.18);l.rotation.z=Math.cos(a)*.18;l.rotation.x=-Math.sin(a)*.18}const tb=new THREE.Group();tb.position.y=1.05;tb.rotation.x=-.5;g.add(tb);const t1=tap(tb,.09,.09,.7,br,0,0,0);t1.rotation.x=Math.PI/2;const t2=tap(tb,.07,.07,.5,M('#8a6a2a',{metalness:.8,roughness:.35}),0,0,.5);t2.rotation.x=Math.PI/2;const ln=tap(tb,.1,.1,.03,M('#9fd4ff',{metalness:.3,roughness:.1}),0,0,.77);ln.rotation.x=Math.PI/2;place2(10,g,-1.9,S2);propAnim.push(t=>{const e=.5+Math.sin(t*1.1)*.5;t2.position.z=.4+e*.25;ln.position.z=.67+e*.25;tb.rotation.y=Math.sin(t*.5)*.5})}
+// Save contact: message in a bottle on a small barrel, bobbing
+{const g=new THREE.Group();add(g,new THREE.LatheGeometry([[.2,-.3],[.245,-.12],[.26,0],[.245,.12],[.2,.3]].map(a=>new THREE.Vector2(a[0],a[1])),16),M('#6a4522'),0,.3,0);const bt=new THREE.Group();bt.position.set(0,.85,0);bt.rotation.z=Math.PI/2.4;g.add(bt);const gl=M('#a8dccb',{transparent:true,opacity:.55,roughness:.1,metalness:.1});add(bt,new THREE.CylinderGeometry(.1,.1,.4,14),gl,0,0,0);add(bt,new THREE.CylinderGeometry(.04,.1,.16,14),gl,0,.27,0);add(bt,new THREE.CylinderGeometry(.045,.045,.06,10),M('#b98a52'),0,.38,0);add(bt,new THREE.CylinderGeometry(.04,.04,.3,10),M('#eadfbd'),0,-.02,0);add(g,new THREE.TorusGeometry(.2,.02,6,16),M('#2b2b30',{metalness:.8}),0,.5,0).rotation.x=Math.PI/2;place2(11,g,-1.9,S2);propAnim.push(t=>{bt.rotation.z=Math.PI/2.4+Math.sin(t*1.6)*.08;bt.position.y=.85+Math.sin(t*1.6)*.02})}
 // clicking any scene: it hops, then the link opens
-const hops=[];const hop=o=>{hops.push({o,t0:performance.now(),y0:o.position.y})};
+const openLink=u=>{if(/\.vcf$/.test(u)){const a=document.createElement('a');a.href=u;a.download='Captain Akbar (PhD).vcf';document.body.append(a);a.click();a.remove()}else window.open(u,'_blank','noopener')};const hops=[];const hop=o=>{hops.push({o,t0:performance.now(),y0:o.position.y})};
 propAnim.push(()=>{const n=performance.now();for(let i=hops.length-1;i>=0;i--){const h=hops[i],k=(n-h.t0)/450;if(k>=1){h.o.position.y=h.y0;h.o.scale.set(SCN/WX,SCN,SCN);hops.splice(i,1)}else{h.o.position.y=h.y0+Math.sin(k*Math.PI)*.5;{const f=SCN*(1+Math.sin(k*Math.PI)*.15);h.o.scale.set(f/WX,f,f)}}}});
 const rc=new THREE.Raycaster(),mp=new THREE.Vector2();
 const pick=e=>{const r=R.domElement.getBoundingClientRect();mp.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);rc.setFromCamera(mp,cam);const h=rc.intersectObjects(propRoots,true)[0];if(!h)return null;let o=h.object;while(o&&!o.userData.href)o=o.parent;return o};
-R.domElement.addEventListener('click',e=>{const o=pick(e);if(o){hop(o);const u=o.userData.href;setTimeout(()=>window.open(u,'_blank','noopener'),420)}});
+R.domElement.addEventListener('click',e=>{const o=pick(e);if(o){hop(o);const u=o.userData.href;setTimeout(()=>openLink(u),420)}});
 let hovO=null;R.domElement.addEventListener('pointermove',e=>{const o=pick(e);R.domElement.style.cursor=o?'pointer':'';hovO=o});
 propAnim.push(()=>{for(const o of propRoots){if(hops.some(h=>h.o===o))continue;const b=o.userData.base||SCN,k=b*(o===hovO?1.08:1);const cur=o.scale.y;const n=cur+(k-cur)*.2;o.scale.set(n/WX,n,n)}});
 }catch(err){console.warn('deck scenes skipped',err);window.__propErr=String(err)}
