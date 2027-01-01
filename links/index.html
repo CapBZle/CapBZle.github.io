@@ -138,9 +138,25 @@ const S2=2.3;
 {const g=person('#d62976','#3a2a1a');const rod=add(g,new THREE.CylinderGeometry(.015,.03,1.7,6),M('#7a5a2a'),.75,1.1,0);rod.rotation.z=-1.0;const hs=[0,1,2,3].map(k=>add(g,new THREE.SphereGeometry(.09,8,6),M('#ff3d7f',{emissive:'#a01040'}),1.6,0,0));place(9,g,S2);propAnim.push(t=>{rod.rotation.z=-1.0+Math.sin(t*1.3)*.08;hs.forEach((m,k)=>{const q=((t*.35+k/4)%1);m.position.set(1.5+Math.sin(q*5+k)*.15,-.3+q*1.9,0);m.scale.setScalar(.6+q*.8);m.material.opacity=1})})}
 // two deckhands running about
 for(let k=0;k<2;k++){const g=person(k?'#7a6a2a':'#2a6a7a','#222');ship.add(g);g.scale.setScalar(1.3);propAnim.push(t=>{const a=t*.35+k*3.1,zz=Math.sin(a)*9;g.position.set(k?.5:-.5,dY(zz),zz);g.rotation.y=Math.cos(a)>0?0:Math.PI;g.position.y+=Math.abs(Math.sin(t*9+k))*.07})}
+
+// extra objects, each attached to one of the links
+const place2=(i,g,dz,side,sc=1.5)=>{const [n,u,lx,z]=L[i];const zz=z+dz;g.position.set((lx>0?-1:1)*side,dY(zz),zz);g.scale.setScalar(sc);g.userData.href=u;ship.add(g);propRoots.push(g);return g};
+// Koalendar: anchor with swinging chain
+{const g=new THREE.Group(),ir=M('#2b2b30',{metalness:.7,roughness:.5});add(g,new THREE.CylinderGeometry(.04,.04,.9,8),ir,0,.55,0);const ar=add(g,new THREE.TorusGeometry(.32,.04,8,16,Math.PI),ir,0,.12,0);ar.rotation.z=Math.PI;add(g,new THREE.BoxGeometry(.5,.05,.05),ir,0,.98,0);const ch=new THREE.Group();ch.position.set(0,1.0,0);g.add(ch);for(let k=0;k<5;k++)add(ch,new THREE.TorusGeometry(.05,.015,6,10),ir,.08*k,.05*k,0);place2(6,g,-1.8,S2);propAnim.push(t=>{ch.rotation.z=Math.sin(t*1.4)*.18})}
+// CV: ship's wheel that slowly turns
+{const g=new THREE.Group(),wd=M('#6b4a2a');const w=new THREE.Group();w.position.y=1.0;g.add(w);const rim=new THREE.Mesh(new THREE.TorusGeometry(.42,.04,8,24),wd);w.add(rim);for(let k=0;k<8;k++){const sp=add(w,new THREE.BoxGeometry(.05,.95,.05),wd,0,0,0);sp.rotation.z=k*Math.PI/8;const kn=add(w,new THREE.SphereGeometry(.06,8,8),wd,Math.sin(k*Math.PI/4)*.5,Math.cos(k*Math.PI/4)*.5,0)}add(g,new THREE.CylinderGeometry(.05,.07,1.0,8),wd,0,.5,0);place2(4,g,2.0,S2);propAnim.push(t=>{w.rotation.z=Math.sin(t*.5)*.9})}
+// Ko-fi: treasure chest with glinting coins
+{const g=new THREE.Group(),wd=M('#5a3a1a');add(g,new THREE.BoxGeometry(.8,.4,.5),wd,0,.2,0);const lid=new THREE.Group();lid.position.set(0,.4,-.25);g.add(lid);const lm=add(lid,new THREE.CylinderGeometry(.25,.25,.8,12,1,false,0,Math.PI),wd,0,0,.25);lm.rotation.z=Math.PI/2;lm.rotation.y=Math.PI/2;add(g,new THREE.BoxGeometry(.82,.06,.52),M('#b8862b',{metalness:.8,roughness:.3}),0,.3,0);const co=[0,1,2,3].map(k=>add(g,new THREE.CylinderGeometry(.08,.08,.02,12),M('#ffd24a',{metalness:.9,roughness:.25,emissive:'#7a5a00'}),-.2+k*.14,.7,0));place2(7,g,-1.9,S2);propAnim.push(t=>{lid.rotation.x=-(.5+Math.sin(t*1.2)*.3);co.forEach((c,k)=>{c.position.y=.62+((t*.6+k*.25)%1)*.5;c.rotation.x=t*3+k})})}
+// Instagram: glowing lantern
+{const g=new THREE.Group();add(g,new THREE.CylinderGeometry(.03,.03,1.3,6),M('#3a2a1a'),0,.65,0);const lm=add(g,new THREE.BoxGeometry(.3,.4,.3),M('#ffd890',{emissive:'#ff9a2a',emissiveIntensity:1.2,transparent:true,opacity:.9}),0,1.5,0);add(g,new THREE.ConeGeometry(.24,.16,4),M('#2a2a2e'),0,1.78,0).rotation.y=Math.PI/4;place2(9,g,1.9,S2);propAnim.push(t=>{lm.material.emissiveIntensity=1+Math.sin(t*9)*.25+Math.sin(t*13)*.15})}
+// GitHub: barrels with a hidden scroll popping up
+{const g=new THREE.Group(),wd=M('#6a4522');[[0,0],[.55,.1],[.25,.45]].forEach(([x,z],k)=>add(g,new THREE.CylinderGeometry(.24,.22,.6,12),wd,x,.3+(k==2?.5:0),z));const sc=add(g,new THREE.CylinderGeometry(.05,.05,.5,8),M('#efe3b8'),.25,1.4,.45);sc.rotation.z=Math.PI/2;place2(3,g,-1.9,S2);propAnim.push(t=>{sc.position.y=1.3+Math.sin(t*2)*.08;sc.rotation.y=t})}
+// clicking any scene: it hops, then the link opens
+const hops=[];const hop=o=>{hops.push({o,t0:performance.now(),y0:o.position.y})};
+propAnim.push(()=>{const n=performance.now();for(let i=hops.length-1;i>=0;i--){const h=hops[i],k=(n-h.t0)/450;if(k>=1){h.o.position.y=h.y0;h.o.scale.setScalar(1.5);hops.splice(i,1)}else{h.o.position.y=h.y0+Math.sin(k*Math.PI)*.5;h.o.scale.setScalar(1.5*(1+Math.sin(k*Math.PI)*.15))}}});
 const rc=new THREE.Raycaster(),mp=new THREE.Vector2();
 const pick=e=>{const r=R.domElement.getBoundingClientRect();mp.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);rc.setFromCamera(mp,cam);const h=rc.intersectObjects(propRoots,true)[0];if(!h)return null;let o=h.object;while(o&&!o.userData.href)o=o.parent;return o};
-R.domElement.addEventListener('click',e=>{const o=pick(e);if(o)window.open(o.userData.href,'_blank','noopener')});
+R.domElement.addEventListener('click',e=>{const o=pick(e);if(o){hop(o);const u=o.userData.href;setTimeout(()=>window.open(u,'_blank','noopener'),420)}});
 R.domElement.addEventListener('pointermove',e=>{R.domElement.style.cursor=pick(e)?'pointer':''});
 }catch(err){console.warn('deck scenes skipped',err);window.__propErr=String(err)}
 
