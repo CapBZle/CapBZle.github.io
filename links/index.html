@@ -59,7 +59,7 @@ const S=new THREE.Scene(),cam=new THREE.PerspectiveCamera(40,1,.1,2000);
 
 // ---- ONE sun, ONE wind, ONE wave field, ONE clock. Everything below reads from these.
 const SUN=new THREE.Vector3(.453,.423,-.785).normalize();          // front-right, 25 degrees up: glints on the water, rim light on the ship
-const WV=[[.80,.60,38,.45,.30],[-.50,.87,21,.28,.34],[.95,-.30,13,.15,.40],[-.20,-.98,9.5,.07,.45]]; // dirX, dirZ, wavelength, amplitude, steepness
+const WV=[[.80,.60,44,.42,.32],[-.50,.87,23,.26,.37],[.95,-.30,12.5,.14,.45],[-.20,-.98,7.3,.06,.52]]; // dirX, dirZ, wavelength, amplitude, steepness
 for(const w of WV){const l=Math.hypot(w[0],w[1]);w[0]/=l;w[1]/=l}
 const AMP=WV.reduce((a,w)=>a+w[3],0),TS=.55;                       // TS: sea time scale (a calm sea)
 const waveH=(x,z,t,n=4)=>{let h=0;for(let i=0;i<n;i++){const [dx,dz,Lw,a]=WV[i];const k=2*Math.PI/Lw;h+=a*Math.sin(k*(dx*x+dz*z)-Math.sqrt(9.8*k)*t*TS)}return h};
@@ -116,12 +116,23 @@ const nc=document.createElement('canvas');nc.width=nc.height=N;const kc=document
  g.putImageData(im,0,0);g2.putImageData(im2,0,0)}
 
 const noiseT=new THREE.CanvasTexture(kc);noiseT.wrapS=noiseT.wrapT=THREE.RepeatWrapping;
-const SU={uTime:{value:0},uN:{value:4},uW:{value:WV.map(w=>new THREE.Vector4(w[0],w[1],2*Math.PI/w[2],w[3]))},uQ:{value:WV.map(w=>w[4])},uAmp:{value:AMP},uNoise:{value:noiseT},uHaze:{value:new THREE.Color('#bcd3dc')},uSunV:{value:new THREE.Vector3()}};
-const seaMat=new THREE.MeshPhysicalMaterial({color:'#0a3f50',roughness:.16,metalness:0,ior:1.333,envMapIntensity:.85});
+// detail texture: tileable fractal noise, R/G = its slope (wave micro-normals), B = its height. Mipmapped so it fades out by itself with distance.
+const DN=256,dh=new Float32Array(DN*DN);{let sd=1234567;const rnd=()=>(sd=(sd*16807)%2147483647)/2147483647;
+ for(const[f,a]of[[8,1],[16,.6],[32,.36],[64,.2],[128,.1]]){const lat=new Float32Array(f*f);for(let i=0;i<lat.length;i++)lat[i]=rnd();
+  for(let y=0;y<DN;y++){const fy=y/DN*f,y0=Math.floor(fy),ty=fy-y0,sy=ty*ty*(3-2*ty),ya=y0%f,yb=(y0+1)%f;
+   for(let x=0;x<DN;x++){const fx=x/DN*f,x0=Math.floor(fx),tx=fx-x0,sx=tx*tx*(3-2*tx),xa=x0%f,xb=(x0+1)%f;
+    dh[y*DN+x]+=((lat[ya*f+xa]*(1-sx)+lat[ya*f+xb]*sx)*(1-sy)+(lat[yb*f+xa]*(1-sx)+lat[yb*f+xb]*sx)*sy-.5)*a}}}}
+const dc=document.createElement('canvas');dc.width=dc.height=DN;{const g=dc.getContext('2d'),im=g.createImageData(DN,DN);let gm=1e-6,hlo=1e9,hhi=-1e9;const gx=new Float32Array(DN*DN),gy=new Float32Array(DN*DN);
+ for(let y=0;y<DN;y++)for(let x=0;x<DN;x++){const i=y*DN+x;gx[i]=dh[y*DN+(x+1)%DN]-dh[y*DN+(x+DN-1)%DN];gy[i]=dh[((y+1)%DN)*DN+x]-dh[((y+DN-1)%DN)*DN+x];gm=Math.max(gm,Math.abs(gx[i]),Math.abs(gy[i]));hlo=Math.min(hlo,dh[i]);hhi=Math.max(hhi,dh[i])}
+ for(let i=0;i<DN*DN;i++){im.data[i*4]=(gx[i]/gm*.5+.5)*255;im.data[i*4+1]=(gy[i]/gm*.5+.5)*255;im.data[i*4+2]=(dh[i]-hlo)/(hhi-hlo)*255;im.data[i*4+3]=255}
+ g.putImageData(im,0,0)}
+const detT=new THREE.CanvasTexture(dc);detT.wrapS=detT.wrapT=THREE.RepeatWrapping;detT.generateMipmaps=true;detT.minFilter=THREE.LinearMipmapLinearFilter;detT.magFilter=THREE.LinearFilter;detT.anisotropy=8;
+const SU={uTime:{value:0},uN:{value:4},uW:{value:WV.map(w=>new THREE.Vector4(w[0],w[1],2*Math.PI/w[2],w[3]))},uQ:{value:WV.map(w=>w[4])},uAmp:{value:AMP},uNoise:{value:noiseT},uDet:{value:detT},uOct:{value:4},uHaze:{value:new THREE.Color('#bcd3dc')},uSunV:{value:new THREE.Vector3()}};
+const seaMat=new THREE.MeshPhysicalMaterial({color:'#052c3b',roughness:.09,metalness:0,ior:1.333,envMapIntensity:.9});
 seaMat.onBeforeCompile=sh=>{Object.assign(sh.uniforms,SU);
  sh.vertexShader=sh.vertexShader.replace('#include <common>',`#include <common>
  uniform float uTime,uN,uAmp;uniform vec4 uW[4];uniform float uQ[4];
- varying float vFoam;varying vec3 vWP;varying float vFade;`)
+ varying float vFoam;varying vec3 vWP;varying float vFade;varying float vCrest;`)
  .replace('#include <beginnormal_vertex>',`vec3 gp=vec3(position.x,0.,position.z);
  float fade=1.-smoothstep(110.,170.,length(gp.xz));vFade=fade;
  
@@ -132,27 +143,32 @@ seaMat.onBeforeCompile=sh=>{Object.assign(sh.uniforms,SU);
   gn.x-=dr.x*k*a*c;gn.z-=dr.y*k*a*c;gn.y-=q*k*a*s;}
  vec3 objectNormal=normalize(gn);
  vFoam=(smoothstep(.17,.27,length(gn.xz))*.55+smoothstep(.82,1.,disp.y/uAmp)*.4)*fade;
- vWP=gp+disp;
+ vWP=gp+disp;vCrest=disp.y/uAmp;
  #ifdef USE_TANGENT
  vec3 objectTangent=vec3(tangent.xyz);
  #endif`)
  .replace('#include <begin_vertex>','vec3 transformed=position+disp;');
  sh.fragmentShader=sh.fragmentShader.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
- {vec2 p=vWP.xz;float fd=1.-smoothstep(25.,120.,length(vViewPosition));
-  vec2 d1=normalize(vec2(.8,.6)),d2=normalize(vec2(-.4,.9)),d3=normalize(vec2(.97,-.24)),d4=normalize(vec2(-.8,-.55));
-  float fh=1.-smoothstep(8.,55.,length(vViewPosition));
-  float fm=1.-smoothstep(12.,65.,length(vViewPosition));
-  vec2 sl=d1*.07*mix(1.,fm,.75)*cos(dot(p,d1)*3.1+1.7*sin(dot(p,vec2(.19,-.14))+uTime*.15)-uTime*3.0)+d2*.04*fm*cos(dot(p,d2)*7.3+2.1*sin(dot(p,vec2(-.23,.17))+uTime*.2)-uTime*4.6)+(d3*.02*cos(dot(p,d3)*14.7-uTime*6.6)+d4*.012*cos(dot(p,d4)*23.0-uTime*8.0))*fh;
-  normal=normalize(normal+mat3(viewMatrix)*vec3(-sl.x,0.,-sl.y)*fd);}
+ {vec2 p=vWP.xz;float dist=length(vViewPosition);float fd=1.-smoothstep(70.,240.,dist);
+  vec2 wd=vec2(.8,.6),wq=vec2(-.6,.8);vec2 pa=vec2(dot(p,wd),dot(p,wq));vec2 sl=vec2(0.);
+  sl+=(texture2D(uDet,vec2(pa.x*.012-uTime*.010,pa.y*.02)).rg*2.-1.)*.075;
+  sl+=(texture2D(uDet,vec2(pa.x*.031-uTime*.021,pa.y*.05+.3)).rg*2.-1.)*.06*(1.-smoothstep(90.,210.,dist));
+  if(uOct>2.5)sl+=(texture2D(uDet,vec2(pa.x*.083-uTime*.05,pa.y*.13+.7)).rg*2.-1.)*.04*(1.-smoothstep(45.,125.,dist));
+  if(uOct>3.5)sl+=(texture2D(uDet,vec2(pa.x*.21-uTime*.11,pa.y*.3+.1)).rg*2.-1.)*.028*(1.-smoothstep(20.,75.,dist));
+  vec2 sw=sl.x*wd+sl.y*wq;
+  normal=normalize(normal+mat3(viewMatrix)*vec3(-sw.x,0.,-sw.y)*fd);}
  normal=normalize(mix(normal,nonPerturbedNormal,smoothstep(60.,220.,length(vViewPosition))));`).replace('#include <common>',`#include <common>
  uniform float uTime;uniform sampler2D uNoise;uniform vec3 uHaze;uniform vec3 uSunV;
- varying float vFoam;varying vec3 vWP;varying float vFade;`)
+ varying float vFoam;varying vec3 vWP;varying float vFade;varying float vCrest;uniform sampler2D uDet;uniform float uOct;`)
  .replace('#include <opaque_fragment>',`{
  vec3 Vv=normalize(vViewPosition);
- outgoingLight=mix(outgoingLight,uHaze,smoothstep(70.,300.,length(vViewPosition))*.35);
+ outgoingLight*=mix(.7,1.,smoothstep(-.55,.45,vCrest));
+ {float sf=max(dot(normalize(normal),uSunV),0.);outgoingLight+=vec3(.02,.26,.25)*smoothstep(.35,1.,vCrest)*(.2+.8*sf)*.3*vFade;}
+ outgoingLight=mix(outgoingLight,uHaze,smoothstep(80.,360.,length(vViewPosition))*.5);
  float n1=.5+.3*sin(dot(vWP.xz,vec2(.31,.17))+uTime*.35)*cos(dot(vWP.xz,vec2(-.13,.29))-uTime*.22)+.2*sin(vWP.x*.7+vWP.z*.5+uTime*.5);
  float n2=.5+.3*sin(vWP.x*.9-vWP.z*.7-uTime*.6)+.2*cos(vWP.z*1.7+vWP.x*.6+uTime*.4);
- float foam=vFoam*smoothstep(.68,.95,n1*.4+n2*.7)*.8;
+ float fnz=texture2D(uDet,vWP.xz*.16+vec2(uTime*.03,0.)).b*.6+texture2D(uDet,vWP.xz*.53-vec2(0.,uTime*.05)).b*.4;
+ float foam=vFoam*smoothstep(.64,.78,fnz+.3*vCrest)*.8;
  float sz=(vWP.z+13.5)/27.;float inH=step(0.,sz)*step(sz,1.);
  float hf=sz<.36?pow(sin(clamp(sz,0.,.36)/.36*1.5708),.72):(sz>.82?1.-.13*pow(clamp((sz-.82)/.18,0.,1.),1.6):1.);
  float dd=abs(vWP.x)-3.2*hf;
@@ -165,7 +181,7 @@ seaMat.onBeforeCompile=sh=>{Object.assign(sh.uniforms,SU);
  outgoingLight=mix(outgoingLight,vec3(.92,.96,1.),f*.45);
  }
  #include <opaque_fragment>`);};
-seaMat.customProgramCacheKey=()=>'gerstner-sea-1';
+seaMat.customProgramCacheKey=()=>'gerstner-sea-2';
 const SEG=224,SIZE=400;
 const sg=new THREE.PlaneGeometry(SIZE,SIZE,SEG,SEG);sg.rotateX(-Math.PI/2);
 {const uv=sg.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*SIZE/900,uv.getY(i)*SIZE/900)}   // same texel density as the far plane
@@ -248,7 +264,7 @@ const sm=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t
 const v=new THREE.Vector3(),tgt=new THREE.Vector3(),sunV=new THREE.Vector3();
 let p=0,last=0,hp=0,hr=0,hy=0,ftAcc=0,ftN=0,okN=0,dbg=null;
 if(params.has('debug')){dbg=document.createElement('div');dbg.id='dbg';document.body.append(dbg)}
-function setTier(t){tier=t;const q=TIERS[t];R.setPixelRatio(Math.min(devicePixelRatio||1,q.pr));R.setSize(W,H);
+function setTier(t){tier=t;const q=TIERS[t];SU.uOct.value=[2,3,4][t];R.setPixelRatio(Math.min(devicePixelRatio||1,q.pr));R.setSize(W,H);
  if(sun.shadow.mapSize.x!==q.shadow){sun.shadow.mapSize.set(q.shadow,q.shadow);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}}
  SU.uN.value=q.waves;spray.visible=q.spray>0;birds.forEach((b,i)=>b.visible=i<q.birds)}
 setTier(tier);
