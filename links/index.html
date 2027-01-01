@@ -133,7 +133,7 @@ const dc=document.createElement('canvas');dc.width=dc.height=DN;{const g=dc.getC
  g.putImageData(im,0,0)}
 const detT=new THREE.CanvasTexture(dc);detT.wrapS=detT.wrapT=THREE.RepeatWrapping;detT.generateMipmaps=true;detT.minFilter=THREE.LinearMipmapLinearFilter;detT.magFilter=THREE.LinearFilter;detT.anisotropy=8;
 const SU={uTime:{value:0},uN:{value:4},uW:{value:WV.map(w=>new THREE.Vector4(w[0],w[1],2*Math.PI/w[2],w[3]))},uQ:{value:WV.map(w=>w[4])},uAmp:{value:AMP},uNoise:{value:noiseT},uDet:{value:detT},uOct:{value:4},uHaze:{value:new THREE.Color('#bcd3dc')},uSunV:{value:new THREE.Vector3()}};
-const seaMat=new THREE.MeshPhysicalMaterial({color:'#052c3b',roughness:.09,metalness:0,ior:1.333,envMapIntensity:.9});
+const seaMat=new THREE.MeshPhysicalMaterial({color:'#0d627c',roughness:.09,metalness:0,ior:1.333,envMapIntensity:.9});
 seaMat.onBeforeCompile=sh=>{Object.assign(sh.uniforms,SU);
  sh.vertexShader=sh.vertexShader.replace('#include <common>',`#include <common>
  uniform float uTime,uN,uAmp;uniform vec4 uW[4];uniform float uQ[4];
@@ -192,7 +192,7 @@ const sg=new THREE.PlaneGeometry(SIZE,SIZE,SEG,SEG);sg.rotateX(-Math.PI/2);
 {const uv=sg.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*SIZE/900,uv.getY(i)*SIZE/900)}   // same texel density as the far plane
 const sea=new THREE.Mesh(sg,seaMat);sea.position.y=-.8;sea.receiveShadow=true;sea.frustumCulled=false;S.add(sea);
 // far sea beyond the wave grid (kept: it carries the horizon); pushed behind the wave mesh with a polygon offset
-const farMat=new THREE.MeshStandardMaterial({color:'#0a3f50',roughness:.16,metalness:0,envMapIntensity:.85});
+const farMat=new THREE.MeshStandardMaterial({color:'#12688a',roughness:.16,metalness:0,envMapIntensity:.85});
 farMat.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n normal=normalize(mix(normal,nonPerturbedNormal,smoothstep(35.,150.,length(vViewPosition))));')};
 farMat.customProgramCacheKey=()=>'far-sea-1';
 const fsh=new THREE.Shape();fsh.moveTo(-450,-450);fsh.lineTo(450,-450);fsh.lineTo(450,450);fsh.lineTo(-450,450);fsh.closePath();{const hl=new THREE.Path();hl.moveTo(-SIZE/2,-SIZE/2);hl.lineTo(-SIZE/2,SIZE/2);hl.lineTo(SIZE/2,SIZE/2);hl.lineTo(SIZE/2,-SIZE/2);hl.closePath();fsh.holes.push(hl)}
