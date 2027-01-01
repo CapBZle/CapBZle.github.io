@@ -177,7 +177,7 @@ const wood=new THREE.MeshStandardMaterial({color:'#6b4a2a',roughness:.8});
 const pole=new THREE.Mesh(new THREE.CylinderGeometry(.11,.15,TOP-19,12),wood);pole.position.set(0,(TOP+19)/2,PZ);ship.add(pole);
 const knob=new THREE.Mesh(new THREE.SphereGeometry(.22,14,10),new THREE.MeshStandardMaterial({color:'#d9a93a',metalness:.6,roughness:.35}));knob.position.set(0,TOP,PZ);ship.add(knob);
 const img=await imgP;
-const FWW=Math.max(4.6,Math.min(6,innerWidth/innerHeight*3.4)),fc=document.createElement('canvas');fc.width=Math.round(900*FWW/4.04);fc.height=900;{const g=fc.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,fc.width,900);
+const FWW=4.6,fc=document.createElement('canvas');fc.width=Math.round(900*FWW/4.04);fc.height=900;{const g=fc.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,fc.width,900);
 g.drawImage(img,img.width*.02,img.height*.02,img.width*.96,img.height*.96,(fc.width-984)/2,18,984,864);
 g.globalCompositeOperation='lighten';g.fillStyle='#232326';g.fillRect(0,0,fc.width,900)}
 const ft=new THREE.CanvasTexture(fc);ft.colorSpace=THREE.SRGBColorSpace;ft.anisotropy=8;
