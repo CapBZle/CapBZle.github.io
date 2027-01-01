@@ -28,7 +28,11 @@ function deckDraw(g,w,h,bump){const pw=.17*pxm;const cols=Math.ceil(w/pw);
   g.strokeStyle='rgba(190,170,140,.18)';for(let i=0;i<260;i++){const x=RR(0,w),y=RR(0,h);g.lineWidth=RR(.5,1.2);g.beginPath();g.moveTo(x,y);g.lineTo(x+RR(-30,30),y+RR(-12,12));g.stroke()}
   // worn walking lane
   const gr=g.createLinearGradient(w*.35,0,w*.65,0);gr.addColorStop(0,'rgba(170,150,120,0)');gr.addColorStop(.5,'rgba(170,150,120,.10)');gr.addColorStop(1,'rgba(170,150,120,0)');g.fillStyle=gr;g.fillRect(0,0,w,h)}}
-const deckMap=canvasTex(DW,DH,(g,w,h)=>{seed=11;deckDraw(g,w,h,false)});const deckBump=grayTex(DW,DH,(g,w,h)=>{seed=11;deckDraw(g,w,h,true)});
+const deckMap=canvasTex(DW,DH,(g,w,h)=>{seed=11;deckDraw(g,w,h,false);
+ // baked ambient occlusion: darker along the bulwarks and at the step faces
+ for(const [x0,x1,sx] of [[0,w*.10,0],[w,w*.90,w]]){const gr=g.createLinearGradient(x0,0,x1,0);gr.addColorStop(0,'rgba(10,6,3,.55)');gr.addColorStop(1,'rgba(10,6,3,0)');g.fillStyle=gr;g.fillRect(Math.min(x0,x1),0,Math.abs(x1-x0),h)}
+ for(const zz of [(9.7-0)/27.2*h*0+((13.6-9.7)/27.2)*h,((13.6+8)/27.2)*h]){const gr=g.createLinearGradient(0,zz-46,0,zz+46);gr.addColorStop(0,'rgba(10,6,3,0)');gr.addColorStop(.5,'rgba(10,6,3,.28)');gr.addColorStop(1,'rgba(10,6,3,0)');g.fillStyle=gr;g.fillRect(0,zz-46,w,92)}
+});const deckBump=grayTex(DW,DH,(g,w,h)=>{seed=11;deckDraw(g,w,h,true)});
 const deckMat=new THREE.MeshStandardMaterial({map:deckMap,bumpMap:deckBump,bumpScale:1.6,roughness:.88,metalness:0});
 function woodTex(col,dark,seedv,w=256,h=256){return canvasTex(w,h,(g)=>{seed=seedv;g.fillStyle=col;g.fillRect(0,0,w,h);for(let i=0;i<40;i++){g.strokeStyle=`rgba(${dark},${RR(.1,.3)})`;g.lineWidth=RR(.5,2);g.beginPath();const y=RR(0,h);g.moveTo(0,y);for(let x=0;x<w;x+=16)g.lineTo(x,y+Math.sin(x*.05+i)*RR(1,3));g.stroke()}
  for(let i=0;i<20;i++){g.fillStyle=`rgba(${dark},${RR(.05,.15)})`;g.beginPath();g.arc(RR(0,w),RR(0,h),RR(3,18),0,7);g.fill()}},true)}
