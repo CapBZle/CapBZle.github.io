@@ -108,6 +108,42 @@ const sun=new THREE.DirectionalLight('#ffe0b0',2.8);sun.position.copy(SUN).multi
 Object.assign(sun.shadow.camera,{left:-26,right:26,top:26,bottom:-26,near:1,far:130});sun.shadow.bias=-.0005;sun.shadow.normalBias=.03;S.add(sun);
 const fill=new THREE.DirectionalLight('#bcd2ff',.55);fill.position.set(-20,18,30);S.add(fill); // cool sky fill from the camera side, no shadow
 const ship=new THREE.Group();S.add(ship);buildShip(ship,R);
+// ---- deck props: every link has its own little scene on deck; click the scene to open the link
+const propAnim=[],propRoots=[];
+{const M=(c,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.7},o));
+const add=(g,geo,mat,x=0,y=0,z=0)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;g.add(m);return m};
+const dY=z=>z<-9.7?.95:(z>8?1.05:0);
+const person=(shirt,hat)=>{const g=new THREE.Group();add(g,new THREE.CylinderGeometry(.22,.28,.8,10),M(shirt),0,.6,0);const h=add(g,new THREE.SphereGeometry(.2,12,10),M('#e0b48a'),0,1.15,0);add(g,new THREE.CylinderGeometry(.26,.26,.07,12),M(hat),0,1.3,0);add(g,new THREE.CylinderGeometry(.15,.17,.16,12),M(hat),0,1.4,0);g.userData.head=h;return g};
+const place=(i,g,side)=>{const [n,u,lx,z]=L[i];const x=(lx>0?-1:1)*side;g.position.set(x,dY(z),z);g.scale.setScalar(1.5);g.userData.href=u;ship.add(g);propRoots.push(g);return g};
+const S2=2.3;
+// 0 LinkedIn: lookout scanning the horizon with a spyglass
+{const g=person('#8a2b2b','#1a1a1a');const sg=add(g,new THREE.CylinderGeometry(.05,.07,.6,8),M('#b8862b',{metalness:.5}),.22,1.0,.3);sg.rotation.x=Math.PI/2.4;place(0,g,S2);propAnim.push(t=>{g.rotation.y=Math.sin(t*.6)*.9})}
+// 1 ResearchGate: scholar at a stack of books
+{const g=person('#2f5d62','#222');[['#7a2a22',.7],['#2a4a7a',.6],['#3f6b2a',.5]].forEach(([c,w],k)=>add(g,new THREE.BoxGeometry(w,.12,.45),M(c),.6,.08+k*.13,0));place(1,g,S2);propAnim.push(t=>{g.userData.head.position.y=1.15+Math.sin(t*2)*.03;g.rotation.y=Math.sin(t*.5)*.25})}
+// 2 ORCID: navigator with a chart table and a spinning compass
+{const g=person('#4a3a6a','#222');add(g,new THREE.BoxGeometry(.9,.08,.7),M('#d8c590'),.7,.75,0);add(g,new THREE.BoxGeometry(.08,.75,.08),M('#5a4220'),.7,.38,0);const nd=add(g,new THREE.BoxGeometry(.04,.02,.3),M('#c0302a'),.7,.82,0);place(2,g,S2);propAnim.push(t=>{nd.rotation.y=t*1.4+Math.sin(t*3)*.5})}
+// 3 GitHub: the ship's cat (black), tail swaying
+{const g=new THREE.Group(),bk=M('#151517');const b=add(g,new THREE.SphereGeometry(.3,12,10),bk,0,.3,0);b.scale.set(1,.8,1.4);add(g,new THREE.SphereGeometry(.2,12,10),bk,0,.52,.4);[-1,1].forEach(k=>{const e=add(g,new THREE.ConeGeometry(.07,.16,8),bk,k*.11,.72,.4)});const tl=add(g,new THREE.CylinderGeometry(.04,.03,.6,8),bk,0,.5,-.45);tl.rotation.x=-.6;add(g,new THREE.SphereGeometry(.04,6,6),M('#e8e06a',{emissive:'#a09a20'}),-.08,.55,.58);add(g,new THREE.SphereGeometry(.04,6,6),M('#e8e06a',{emissive:'#a09a20'}),.08,.55,.58);place(3,g,S2);propAnim.push(t=>{tl.rotation.z=Math.sin(t*2.2)*.7})}
+// 4 CV: the captain, hat and all, surveying the deck
+{const g=person('#1d3b66','#111');add(g,new THREE.CylinderGeometry(.34,.34,.05,14),M('#111'),0,1.33,0);place(4,g,S2);propAnim.push(t=>{g.rotation.y=Math.sin(t*.4)*.6;g.position.y+=0})}
+// 5 CV (PDF): cannon with cannonballs, recoils now and then
+{const g=new THREE.Group();const br=add(g,new THREE.CylinderGeometry(.16,.22,1.0,12),M('#2a2a2e',{metalness:.5,roughness:.4}),0,.4,0);br.rotation.x=Math.PI/2;[-1,1].forEach(k=>add(g,new THREE.CylinderGeometry(.22,.22,.1,14),M('#5a4220'),k*.3,.22,0).rotation.z=Math.PI/2);for(let k=0;k<3;k++)add(g,new THREE.SphereGeometry(.1,10,8),M('#222'),.6,.1,-.2+k*.2);place(5,g,S2);propAnim.push(t=>{const c=t%6,r=c<.25?Math.sin(c/.25*Math.PI):0;br.position.z=-r*.3})}
+// 6 Book a meeting: ship's bell, ringing
+{const g=new THREE.Group();add(g,new THREE.CylinderGeometry(.05,.05,1.1,8),M('#5a4220'),0,.55,0);const br=new THREE.Group();br.position.set(0,1.1,0);g.add(br);add(br,new THREE.CylinderGeometry(.12,.3,.36,14),M('#d9a93a',{metalness:.7,roughness:.35}),0,-.2,0);place(6,g,S2);propAnim.push(t=>{br.rotation.z=Math.sin(t*3)*.35*(.5+.5*Math.sin(t*.7))})}
+// 7 Ko-fi: a mug on a barrel, steaming
+{const g=new THREE.Group();add(g,new THREE.CylinderGeometry(.32,.3,.7,14),M('#6b4a2a'),0,.35,0);add(g,new THREE.CylinderGeometry(.16,.14,.24,14),M('#ff5e5b'),0,.82,0);const st=[0,1,2].map(k=>add(g,new THREE.SphereGeometry(.06,8,6),M('#ffffff',{transparent:true,opacity:.6}),0,1,0));place(7,g,S2);propAnim.push(t=>{st.forEach((m,k)=>{const q=((t*.5+k/3)%1);m.position.set(Math.sin(q*6+k)*.06,.95+q*.6,0);m.material.opacity=.6*(1-q);m.scale.setScalar(.7+q)})})}
+// 8 Bluesky: a blue parrot on a perch, bobbing and hopping
+{const g=new THREE.Group();add(g,new THREE.CylinderGeometry(.04,.05,1.0,8),M('#5a4220'),0,.5,0);const pr=new THREE.Group();pr.position.y=1.15;g.add(pr);const bl=M('#1a8cff');add(pr,new THREE.SphereGeometry(.2,12,10),bl,0,0,0).scale.set(.8,1.2,.8);add(pr,new THREE.SphereGeometry(.13,10,8),bl,0,.26,.05);add(pr,new THREE.ConeGeometry(.05,.14,8),M('#f2a33a'),0,.26,.2).rotation.x=Math.PI/2;add(pr,new THREE.BoxGeometry(.05,.4,.22),M('#0b5fb5'),0,-.05,-.18);place(8,g,S2);propAnim.push(t=>{pr.position.y=1.15+Math.abs(Math.sin(t*2.4))*.08;pr.rotation.y=Math.sin(t*.9)*.7})}
+// 9 Instagram: a fisherman fishing for likes, hearts bobbing up from the sea
+{const g=person('#d62976','#3a2a1a');const rod=add(g,new THREE.CylinderGeometry(.015,.03,1.7,6),M('#7a5a2a'),.75,1.1,0);rod.rotation.z=-1.0;const hs=[0,1,2,3].map(k=>add(g,new THREE.SphereGeometry(.09,8,6),M('#ff3d7f',{emissive:'#a01040'}),1.6,0,0));place(9,g,S2);propAnim.push(t=>{rod.rotation.z=-1.0+Math.sin(t*1.3)*.08;hs.forEach((m,k)=>{const q=((t*.35+k/4)%1);m.position.set(1.5+Math.sin(q*5+k)*.15,-.3+q*1.9,0);m.scale.setScalar(.6+q*.8);m.material.opacity=1})})}
+// two deckhands running about
+for(let k=0;k<2;k++){const g=person(k?'#7a6a2a':'#2a6a7a','#222');ship.add(g);g.scale.setScalar(1.3);propAnim.push(t=>{const a=t*.35+k*3.1,zz=Math.sin(a)*9;g.position.set(k?.5:-.5,dY(zz),zz);g.rotation.y=Math.cos(a)>0?0:Math.PI;g.position.y+=Math.abs(Math.sin(t*9+k))*.07})}
+const rc=new THREE.Raycaster(),mp=new THREE.Vector2();
+const pick=e=>{const r=R.domElement.getBoundingClientRect();mp.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);rc.setFromCamera(mp,cam);const h=rc.intersectObjects(propRoots,true)[0];if(!h)return null;let o=h.object;while(o&&!o.userData.href)o=o.parent;return o};
+R.domElement.addEventListener('click',e=>{const o=pick(e);if(o)window.open(o.userData.href,'_blank','noopener')});
+R.domElement.addEventListener('pointermove',e=>{R.domElement.style.cursor=pick(e)?'pointer':''});
+}
+
 
 // ---- sea: Gerstner waves in the vertex shader (same function as waveH above), fresnel, foam, hull foam, wake, sun glints
 const N=256,hh=new Float32Array(N*N);{const oct=[[3,1],[7,.5],[15,.25],[31,.12]];const ph=oct.map(()=>[Math.random()*6.28,Math.random()*6.28]);
@@ -328,7 +364,7 @@ R.setAnimationLoop(now=>{
   const px=Math.min(W-hw,Math.max(hw,(v.x+1)/2*W)),py=(1-v.y)/2*H;
   a.style.transform=`translate(${px}px,${py+(1-show)*20}px) translate(-50%,-50%)`;a.style.opacity=show;a.style.visibility=show>.02?'visible':'hidden'});
  hint.style.opacity=1-sm(0,.07,p);skip.style.visibility=show>.5?'hidden':'visible';
- R.render(S,cam);if(!window.__f0){window.__f0=1;const f=document.getElementById('flag0');if(f){f.style.opacity=0;setTimeout(()=>f.remove(),1000)}}
+ if(!still)propAnim.forEach(f=>f(t));R.render(S,cam);if(!window.__f0){window.__f0=1;const f=document.getElementById('flag0');if(f){f.style.opacity=0;setTimeout(()=>f.remove(),1000)}}
  if(dbg)dbg.textContent=`tier ${tier}${forced!==null?' (pinned)':''} | ${(dt*1000).toFixed(1)} ms | calls ${R.info.render.calls} | tris ${R.info.render.triangles} | spray ${spLife.filter(x=>x>0).length}`;
 });
 addEventListener('keydown',e=>{if(e.key==='Tab'&&scrollY<innerHeight*4)end()},{once:true});
