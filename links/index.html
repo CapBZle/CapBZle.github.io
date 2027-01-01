@@ -258,7 +258,7 @@ R.setAnimationLoop(now=>{
   if(useCloth){const [i0,j0,tx,ty]=CI[i];const k00=(j0*CX+i0)*3,k10=k00+3,k01=k00+CX*3,k11=k01+3;
    const bl=(o)=>(CP[k00+o]*(1-tx)+CP[k10+o]*tx)*(1-ty)+(CP[k01+o]*(1-tx)+CP[k11+o]*tx)*ty;
    const sx=bl(0),sy=bl(1),sz=bl(2);
-   z=z*.55+sz*WZ*.9*pin;px=x+(sx-u)*w*.8*pin;py=y+(sy-(y0+.5)*AS)*(h/AS)*.8*pin}
+   z=z*.4+sz*WZ*.38*pin;px=x+(sx-u)*w*.8*pin;py=y+(sy-(y0+.5)*AS)*(h/AS)*.8*pin}
   zbuf[i]=z;
   P.setXYZ(i,.12+px,FY+py-(still?0:Math.sin(t*1.7+u*4)*.05*u*out*.6),PZ+z);
   UV.setXY(i,(x-w/2)/emW+.5,y/emH+.5)}
