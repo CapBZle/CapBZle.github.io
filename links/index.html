@@ -347,7 +347,7 @@ R.setAnimationLoop(now=>{
  tgt.set(mix(cx,mix(1.6,0,down),out),mix(mix(FY-.3,FY-1.2,out),5,down),PZ);
  const fit=Math.max(33/(2*T),15/(2*T*W/H));
  tgt.lerp(v.set(0,2,-2.4),over);ship.localToWorld(tgt);
- const D=mix(sideD,fit,over),el=over*Math.PI/2,az=mix(0,.5,down)*(1-over);
+ const D=mix(sideD,fit*1.12,over),el=over*1.12,az=mix(0,.5,down)*(1-over);
  cam.position.set(tgt.x+Math.sin(az)*Math.cos(el)*D,tgt.y+Math.sin(el)*D,tgt.z+Math.cos(az)*Math.cos(el)*D);
  cam.up.set(0,Math.cos(el),-Math.sin(el));cam.lookAt(tgt);cam.updateMatrixWorld();cam.matrixWorldInverse.copy(cam.matrixWorld).invert();sunV.copy(SUN).transformDirection(cam.matrixWorldInverse);SU.uSunV.value.copy(sunV);
  // spray at the bow, birds
