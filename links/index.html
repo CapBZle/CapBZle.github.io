@@ -177,8 +177,8 @@ const wood=new THREE.MeshStandardMaterial({color:'#6b4a2a',roughness:.8});
 const pole=new THREE.Mesh(new THREE.CylinderGeometry(.11,.15,TOP-19,12),wood);pole.position.set(0,(TOP+19)/2,PZ);ship.add(pole);
 const knob=new THREE.Mesh(new THREE.SphereGeometry(.22,14,10),new THREE.MeshStandardMaterial({color:'#d9a93a',metalness:.6,roughness:.35}));knob.position.set(0,TOP,PZ);ship.add(knob);
 const img=await imgP;
-const FWW=Math.max(4.6,Math.min(8.6,innerWidth/innerHeight*4.8)),fc=document.createElement('canvas');fc.width=Math.round(900*FWW/4.04);fc.height=900;{const g=fc.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,1024,900);
-g.drawImage(img,img.width*.02,img.height*.02,img.width*.96,img.height*.96,(fc.width-984)/2,18,984,864);
+const FWW=Math.max(4.6,Math.min(14,(innerWidth-Math.min(96,innerWidth*.08)-14)*5.9/innerHeight)),fc=document.createElement('canvas');fc.width=Math.round(900*FWW/4.04);fc.height=900;{const g=fc.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,1024,900);
+g.drawImage(img,img.width*.02,img.height*.02,img.width*.96,img.height*.96,(fc.width-984)*.38,18,984,864);
 g.globalCompositeOperation='lighten';g.fillStyle='#232326';g.fillRect(0,0,1024,900)}
 const ft=new THREE.CanvasTexture(fc);ft.colorSpace=THREE.SRGBColorSpace;ft.anisotropy=8;
 const NX=90,NY=80,geo=new THREE.PlaneGeometry(1,1,NX,NY),P=geo.attributes.position,UV=geo.attributes.uv;
@@ -222,7 +222,7 @@ for(let i=0;i<6;i++){const b=new THREE.Group();const wl=new THREE.Mesh(wingGeo(-
 // ---- viewport / camera
 let W,H,near={};
 function size(){W=innerWidth;H=innerHeight;R.setSize(W,H);cam.aspect=W/H;cam.updateProjectionMatrix();
- const mL=Math.min(96,W*.08),pxu=Math.min((W-mL-10)/(FW*1.1),H/5.9),D=H/(pxu*2*T);near={pxu,mL,D,w:FW,h:FH,emW:FW*.98}}
+ const mL=Math.min(96,W*.08),pxu=Math.min((W-mL-10)/(FW*(FW<4.61?1.1:1)),H/5.9),D=H/(pxu*2*T);near={pxu,mL,D,w:FW,h:FH,emW:FW*.98}}
 addEventListener('resize',size);size();
 const sm=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)},mix=(a,b,t)=>a+(b-a)*t;
 const v=new THREE.Vector3(),tgt=new THREE.Vector3(),sunV=new THREE.Vector3();
