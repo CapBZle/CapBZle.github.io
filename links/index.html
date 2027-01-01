@@ -418,7 +418,7 @@ R.setAnimationLoop(now=>{
   const flap=still?0:Math.max(0,Math.sin(t*.4+d.fl))>.25?1:.15;const wv=Math.sin(t*9+d.fl)*.55*flap+.12;d.wl.rotation.z=wv;d.wr.rotation.z=-wv;b.scale.setScalar(1.8);b.visible=true});
  // link buttons ride on the deck (ship space -> world -> screen)
  const show=sm(.86,.97,p);
- L.forEach(([, ,x,z],i)=>{v.set(x,2,z);ship.localToWorld(v);v.project(cam);const a=els[i],hw=a.offsetWidth/2+6;
+ L.forEach(([, ,x,z],i)=>{v.set((x>0?-1:1)*2.3,3.3,z);ship.localToWorld(v);v.project(cam);const a=els[i],hw=a.offsetWidth/2+6;
   const px=Math.min(W-hw,Math.max(hw,(v.x+1)/2*W)),py=(1-v.y)/2*H;
   a.style.transform=`translate(${px}px,${py+(1-show)*20}px) translate(-50%,-50%)`;a.style.opacity=show;a.style.visibility=show>.02?'visible':'hidden'});
  hint.style.opacity=1-sm(0,.07,p);skip.style.visibility=show>.5?'hidden':'visible';
