@@ -107,14 +107,14 @@ S.add(new THREE.HemisphereLight('#dbe9ff','#6a5238',.9));
 const sun=new THREE.DirectionalLight('#ffe0b0',2.8);sun.position.copy(SUN).multiplyScalar(60);sun.castShadow=true;sun.shadow.mapSize.set(TIERS[tier].shadow,TIERS[tier].shadow);
 Object.assign(sun.shadow.camera,{left:-26,right:26,top:26,bottom:-26,near:1,far:130});sun.shadow.bias=-.0005;sun.shadow.normalBias=.03;S.add(sun);
 const fill=new THREE.DirectionalLight('#bcd2ff',.55);fill.position.set(-20,18,30);S.add(fill); // cool sky fill from the camera side, no shadow
-const ship=new THREE.Group();S.add(ship);buildShip(ship,R);
+const WX=1.35;const ship=new THREE.Group();S.add(ship);buildShip(ship,R);ship.scale.x=WX;
 // ---- deck props: every link has its own little scene on deck; click the scene to open the link
 const propAnim=[],propRoots=[];
 try{const M=(c,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.7},o));
 const add=(g,geo,mat,x=0,y=0,z=0)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;g.add(m);return m};
 const dY=z=>z<-9.7?.95:(z>8?1.05:0);
 const person=(shirt,hat)=>{const g=new THREE.Group();add(g,new THREE.CylinderGeometry(.22,.28,.8,10),M(shirt),0,.6,0);const h=add(g,new THREE.SphereGeometry(.2,12,10),M('#e0b48a'),0,1.15,0);add(g,new THREE.CylinderGeometry(.26,.26,.07,12),M(hat),0,1.3,0);add(g,new THREE.CylinderGeometry(.15,.17,.16,12),M(hat),0,1.4,0);g.userData.head=h;return g};
-const place=(i,g,side)=>{const [n,u,lx,z]=L[i];const x=(lx>0?-1:1)*side;g.position.set(x,dY(z),z);g.scale.setScalar(SCN);g.userData.href=u;ship.add(g);propRoots.push(g);return g};
+const place=(i,g,side)=>{const [n,u,lx,z]=L[i];const x=(lx>0?-1:1)*side;g.position.set(x,dY(z),z);g.scale.set(SCN/WX,SCN,SCN);g.userData.href=u;ship.add(g);propRoots.push(g);return g};
 const S2=2.3,SCN=2.4;
 // 0 LinkedIn: lookout scanning the horizon with a spyglass
 {const g=person('#8a2b2b','#1a1a1a');const sg=add(g,new THREE.CylinderGeometry(.05,.07,.6,8),M('#b8862b',{metalness:.5}),.22,1.0,.3);sg.rotation.x=Math.PI/2.4;place(0,g,S2);propAnim.push(t=>{g.rotation.y=Math.sin(t*.6)*.9})}
@@ -137,10 +137,10 @@ const S2=2.3,SCN=2.4;
 // 9 Instagram: a fisherman fishing for likes, hearts bobbing up from the sea
 {const g=person('#d62976','#3a2a1a');const rod=add(g,new THREE.CylinderGeometry(.015,.03,1.7,6),M('#7a5a2a'),.75,1.1,0);rod.rotation.z=-1.0;const hs=[0,1,2,3].map(k=>add(g,new THREE.SphereGeometry(.09,8,6),M('#ff3d7f',{emissive:'#a01040'}),1.6,0,0));place(9,g,S2);propAnim.push(t=>{rod.rotation.z=-1.0+Math.sin(t*1.3)*.08;hs.forEach((m,k)=>{const q=((t*.35+k/4)%1);m.position.set(1.5+Math.sin(q*5+k)*.15,-.3+q*1.9,0);m.scale.setScalar(.6+q*.8);m.material.opacity=1})})}
 // two deckhands running about
-for(let k=0;k<2;k++){const g=person(k?'#7a6a2a':'#2a6a7a','#222');ship.add(g);g.scale.setScalar(1.3);propAnim.push(t=>{const a=t*.35+k*3.1,zz=Math.sin(a)*9;g.position.set(k?.5:-.5,dY(zz),zz);g.rotation.y=Math.cos(a)>0?0:Math.PI;g.position.y+=Math.abs(Math.sin(t*9+k))*.07})}
+for(let k=0;k<2;k++){const g=person(k?'#7a6a2a':'#2a6a7a','#222');ship.add(g);g.scale.set(1.3/WX,1.3,1.3);propAnim.push(t=>{const a=t*.35+k*3.1,zz=Math.sin(a)*9;g.position.set(k?.5:-.5,dY(zz),zz);g.rotation.y=Math.cos(a)>0?0:Math.PI;g.position.y+=Math.abs(Math.sin(t*9+k))*.07})}
 
 // extra objects, each attached to one of the links
-const place2=(i,g,dz,side,sc=SCN)=>{const [n,u,lx,z]=L[i];const zz=z+dz;g.position.set((lx>0?-1:1)*side,dY(zz),zz);g.scale.setScalar(sc);g.userData.href=u;ship.add(g);propRoots.push(g);return g};
+const place2=(i,g,dz,side,sc=SCN)=>{const [n,u,lx,z]=L[i];const zz=z+dz;g.position.set((lx>0?-1:1)*side,dY(zz),zz);g.scale.set(sc/WX,sc,sc);g.userData.href=u;ship.add(g);propRoots.push(g);return g};
 // Koalendar: anchor with swinging chain
 {const g=new THREE.Group(),ir=M('#2b2b30',{metalness:.7,roughness:.5});add(g,new THREE.CylinderGeometry(.04,.04,.9,8),ir,0,.55,0);const ar=add(g,new THREE.TorusGeometry(.32,.04,8,16,Math.PI),ir,0,.12,0);ar.rotation.z=Math.PI;add(g,new THREE.BoxGeometry(.5,.05,.05),ir,0,.98,0);const ch=new THREE.Group();ch.position.set(0,1.0,0);g.add(ch);for(let k=0;k<5;k++)add(ch,new THREE.TorusGeometry(.05,.015,6,10),ir,.08*k,.05*k,0);place2(6,g,-1.8,S2);propAnim.push(t=>{ch.rotation.z=Math.sin(t*1.4)*.18})}
 // CV: ship's wheel that slowly turns
@@ -153,7 +153,7 @@ const place2=(i,g,dz,side,sc=SCN)=>{const [n,u,lx,z]=L[i];const zz=z+dz;g.positi
 {const g=new THREE.Group(),wd=M('#6a4522');[[0,0],[.55,.1],[.25,.45]].forEach(([x,z],k)=>add(g,new THREE.CylinderGeometry(.24,.22,.6,12),wd,x,.3+(k==2?.5:0),z));const sc=add(g,new THREE.CylinderGeometry(.05,.05,.5,8),M('#efe3b8'),.25,1.4,.45);sc.rotation.z=Math.PI/2;place2(3,g,-1.9,S2);propAnim.push(t=>{sc.position.y=1.3+Math.sin(t*2)*.08;sc.rotation.y=t})}
 // clicking any scene: it hops, then the link opens
 const hops=[];const hop=o=>{hops.push({o,t0:performance.now(),y0:o.position.y})};
-propAnim.push(()=>{const n=performance.now();for(let i=hops.length-1;i>=0;i--){const h=hops[i],k=(n-h.t0)/450;if(k>=1){h.o.position.y=h.y0;h.o.scale.setScalar(SCN);hops.splice(i,1)}else{h.o.position.y=h.y0+Math.sin(k*Math.PI)*.5;h.o.scale.setScalar(SCN*(1+Math.sin(k*Math.PI)*.15))}}});
+propAnim.push(()=>{const n=performance.now();for(let i=hops.length-1;i>=0;i--){const h=hops[i],k=(n-h.t0)/450;if(k>=1){h.o.position.y=h.y0;h.o.scale.set(SCN/WX,SCN,SCN);hops.splice(i,1)}else{h.o.position.y=h.y0+Math.sin(k*Math.PI)*.5;{const f=SCN*(1+Math.sin(k*Math.PI)*.15);h.o.scale.set(f/WX,f,f)}}}});
 const rc=new THREE.Raycaster(),mp=new THREE.Vector2();
 const pick=e=>{const r=R.domElement.getBoundingClientRect();mp.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);rc.setFromCamera(mp,cam);const h=rc.intersectObjects(propRoots,true)[0];if(!h)return null;let o=h.object;while(o&&!o.userData.href)o=o.parent;return o};
 R.domElement.addEventListener('click',e=>{const o=pick(e);if(o){hop(o);const u=o.userData.href;setTimeout(()=>window.open(u,'_blank','noopener'),420)}});
@@ -274,7 +274,7 @@ const ft=new THREE.CanvasTexture(fc);ft.colorSpace=THREE.SRGBColorSpace;ft.aniso
 const NX=90,NY=80,geo=new THREE.PlaneGeometry(1,1,NX,NY),P=geo.attributes.position,UV=geo.attributes.uv;
 const grid=[];for(let i=0;i<P.count;i++)grid.push([P.getX(i)+.5,P.getY(i)]);
 const col=new Float32Array(P.count*3);geo.setAttribute('color',new THREE.BufferAttribute(col,3));
-const flag=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:ft,vertexColors:true,side:THREE.DoubleSide,transparent:true,alphaTest:.5}));flag.frustumCulled=false;ship.add(flag);
+const flag=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:ft,vertexColors:true,side:THREE.DoubleSide,transparent:true,alphaTest:.5}));flag.frustumCulled=false;flag.scale.x=1/WX;ship.add(flag);
 const FW=FWW,FH=4.04,T=Math.tan(20*Math.PI/180),KW=Math.max(1,FW/4.6),WZ=Math.min(FW,5.2);
 
 // ---- cloth: a coarse Verlet grid (pinned to the pole, wind + gravity + distance constraints) drives the flag's folds,
