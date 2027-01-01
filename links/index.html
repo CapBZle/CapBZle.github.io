@@ -142,7 +142,7 @@ seaMat.onBeforeCompile=sh=>{Object.assign(sh.uniforms,SU);
   vec2 d1=normalize(vec2(.8,.6)),d2=normalize(vec2(-.4,.9)),d3=normalize(vec2(.97,-.24)),d4=normalize(vec2(-.8,-.55));
   float fh=1.-smoothstep(8.,55.,length(vViewPosition));
   float fm=1.-smoothstep(12.,65.,length(vViewPosition));
-  vec2 sl=d1*.07*cos(dot(p,d1)*3.1+1.7*sin(dot(p,vec2(.19,-.14))+uTime*.15)-uTime*3.0)+d2*.04*fm*cos(dot(p,d2)*7.3+2.1*sin(dot(p,vec2(-.23,.17))+uTime*.2)-uTime*4.6)+(d3*.02*cos(dot(p,d3)*14.7-uTime*6.6)+d4*.012*cos(dot(p,d4)*23.0-uTime*8.0))*fh;
+  vec2 sl=d1*.07*mix(1.,fm,.75)*cos(dot(p,d1)*3.1+1.7*sin(dot(p,vec2(.19,-.14))+uTime*.15)-uTime*3.0)+d2*.04*fm*cos(dot(p,d2)*7.3+2.1*sin(dot(p,vec2(-.23,.17))+uTime*.2)-uTime*4.6)+(d3*.02*cos(dot(p,d3)*14.7-uTime*6.6)+d4*.012*cos(dot(p,d4)*23.0-uTime*8.0))*fh;
   normal=normalize(normal+mat3(viewMatrix)*vec3(-sl.x,0.,-sl.y)*fd);}
  normal=normalize(mix(normal,nonPerturbedNormal,smoothstep(60.,220.,length(vViewPosition))));`).replace('#include <common>',`#include <common>
  uniform float uTime;uniform sampler2D uNoise;uniform vec3 uHaze;uniform vec3 uSunV;
@@ -153,10 +153,15 @@ seaMat.onBeforeCompile=sh=>{Object.assign(sh.uniforms,SU);
  float n1=.5+.3*sin(dot(vWP.xz,vec2(.31,.17))+uTime*.35)*cos(dot(vWP.xz,vec2(-.13,.29))-uTime*.22)+.2*sin(vWP.x*.7+vWP.z*.5+uTime*.5);
  float n2=.5+.3*sin(vWP.x*.9-vWP.z*.7-uTime*.6)+.2*cos(vWP.z*1.7+vWP.x*.6+uTime*.4);
  float foam=vFoam*smoothstep(.68,.95,n1*.4+n2*.7)*.8;
- vec2 hp=vec2(vWP.x/4.4,(vWP.z+1.5)/17.4);float hr=length(hp);
- float ring=smoothstep(.82,.9,hr)*(1.-smoothstep(.95,1.06,hr))*smoothstep(.55,.9,n1*.5+n2*.7)*.8;
+ float sz=(vWP.z+13.5)/27.;float inH=step(0.,sz)*step(sz,1.);
+ float hf=sz<.36?pow(sin(clamp(sz,0.,.36)/.36*1.5708),.72):(sz>.82?1.-.13*pow(clamp((sz-.82)/.18,0.,1.),1.6):1.);
+ float dd=abs(vWP.x)-3.2*hf;
+ float contact=inH*(1.-smoothstep(0.,1.6,max(dd,0.)))*step(-.6,dd);
+ float ring=inH*(1.-smoothstep(0.,.7,abs(dd-.2)))*smoothstep(.3,.75,n1*.5+n2*.7+.2)*.9;
+ float bowd=length(vec2(vWP.x*.8,vWP.z+13.8));ring=max(ring,(1.-smoothstep(0.,1.6,bowd))*smoothstep(.3,.7,n2)*.8);
+ outgoingLight*=1.-.32*contact;
  float wk=0.;
- float f=clamp(foam+ring*.8+wk,0.,1.)*vFade;
+ float f=clamp(foam+ring*1.3+wk,0.,1.)*vFade;
  outgoingLight=mix(outgoingLight,vec3(.92,.96,1.),f*.45);
  }
  #include <opaque_fragment>`);};
@@ -180,12 +185,26 @@ const knob=new THREE.Mesh(new THREE.SphereGeometry(.22,14,10),new THREE.MeshStan
 const img=await imgP;
 const FWW=4.6,fc=document.createElement('canvas');fc.width=Math.round(900*FWW/4.04);fc.height=900;{const g=fc.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,fc.width,900);
 g.drawImage(img,img.width*.02,img.height*.02,img.width*.96,img.height*.96,(fc.width-984)/2,18,984,864);
-g.globalCompositeOperation='lighten';g.fillStyle='#232326';g.fillRect(0,0,fc.width,900)}
+g.globalCompositeOperation='lighten';g.fillStyle='#232326';g.fillRect(0,0,fc.width,900);
+// tattered edges: ragged free end, a torn corner, small nicks and holes (cut out of the cloth, seeded so it never changes)
+{let sd=7;const rn=()=>(sd=(sd*16807)%2147483647)/2147483647,W0=fc.width,H0=fc.height,pts=[];
+g.globalCompositeOperation='source-over';
+for(let x=0;x<W0;x+=3){g.fillStyle=x%6?'rgba(255,255,255,.028)':'rgba(255,255,255,.05)';g.fillRect(x,0,1,H0)}
+for(let yy=0;yy<H0;yy+=3){g.fillStyle=yy%6?'rgba(255,255,255,.022)':'rgba(255,255,255,.04)';g.fillRect(0,yy,W0,1)}
+for(let k=0;k<70;k++){g.fillStyle=k%3?'rgba(255,255,255,.035)':'rgba(0,0,0,.2)';g.fillRect(rn()*W0,rn()*H0,30+rn()*140,1+rn()*3)}
+g.save();g.strokeStyle='rgba(205,205,210,.3)';g.lineWidth=2;g.setLineDash([9,7]);g.beginPath();g.moveTo(34,12);g.lineTo(34,H0-12);g.moveTo(34,17);g.lineTo(W0-60,17);g.moveTo(34,H0-17);g.lineTo(W0-60,H0-17);g.stroke();g.restore();
+g.globalCompositeOperation='destination-out';g.fillStyle='#000';
+g.beginPath();g.moveTo(W0,0);let y=0;while(y<H0){const d=8+rn()*62*(.45+.8*Math.pow(Math.sin(y/H0*3.1+1),2));g.lineTo(W0-d,y+5+rn()*8);pts.push([W0-d,y+5]);y+=12+rn()*24}g.lineTo(W0,H0);g.closePath();g.fill();
+g.beginPath();g.moveTo(W0-190,H0);g.lineTo(W0-150,H0-60);g.lineTo(W0-118,H0-22);g.lineTo(W0-88,H0-100);g.lineTo(W0-56,H0-48);g.lineTo(W0-30,H0-165);g.lineTo(W0,H0-140);g.lineTo(W0,H0);g.closePath();g.fill();
+for(let k=0;k<7;k++){const x=W0-130-k*52-rn()*28,w=8+rn()*16;g.beginPath();g.moveTo(x,0);g.lineTo(x+w,0);g.lineTo(x+w/2,10+rn()*22);g.closePath();g.fill();const x2=W0-230-k*46-rn()*26;g.beginPath();g.moveTo(x2,H0);g.lineTo(x2+w,H0);g.lineTo(x2+w/2,H0-10-rn()*20);g.closePath();g.fill()}
+for(const[hx,hy,r]of[[W0-150,250,11],[W0-210,590,8],[W0-110,420,6]]){g.beginPath();g.ellipse(hx,hy,r,r*1.4,rn()*3,0,7);g.fill()}
+g.globalCompositeOperation='source-atop';g.strokeStyle='rgba(125,125,132,.6)';g.lineWidth=3;g.lineJoin='round';g.beginPath();pts.forEach(([a,b],i)=>i?g.lineTo(a,b):g.moveTo(a,b));g.stroke();g.globalCompositeOperation='source-over'}
+}
 const ft=new THREE.CanvasTexture(fc);ft.colorSpace=THREE.SRGBColorSpace;ft.anisotropy=8;
 const NX=90,NY=80,geo=new THREE.PlaneGeometry(1,1,NX,NY),P=geo.attributes.position,UV=geo.attributes.uv;
 const grid=[];for(let i=0;i<P.count;i++)grid.push([P.getX(i)+.5,P.getY(i)]);
 const col=new Float32Array(P.count*3);geo.setAttribute('color',new THREE.BufferAttribute(col,3));
-const flag=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:ft,vertexColors:true,side:THREE.DoubleSide,transparent:true}));flag.frustumCulled=false;ship.add(flag);
+const flag=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:ft,vertexColors:true,side:THREE.DoubleSide,transparent:true,alphaTest:.5}));flag.frustumCulled=false;ship.add(flag);
 const FW=FWW,FH=4.04,T=Math.tan(20*Math.PI/180),KW=Math.max(1,FW/4.6),WZ=Math.min(FW,5.2);
 
 // ---- cloth: a coarse Verlet grid (pinned to the pole, wind + gravity + distance constraints) drives the flag's folds,
