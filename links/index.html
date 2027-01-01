@@ -21,9 +21,13 @@ canvas{display:block}
 .plain #links a{position:static;display:block;opacity:1;visibility:visible;max-width:360px;margin:0 auto 12px;text-align:center}
 </style></head><body>
 <div id="track"></div>
+<div id="flag0" aria-hidden="true" style="position:fixed;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;background:#1b2a3a;transition:opacity .9s ease;pointer-events:none"><img src="myflag.webp" alt="" style="width:88vw;height:88vh;object-fit:contain"></div>
 <div id="stage"><nav id="links" aria-label="Links"></nav></div>
 <div id="hint"><b>Captain Akbar, PhD</b>Scroll to come aboard ↓</div>
 <button id="skip" type="button">Skip to links</button>
+<link rel="preload" as="image" href="myflag.webp">
+<link rel="modulepreload" href="./w3d/three.module.min.js">
+<link rel="modulepreload" href="./w3d/ship_model.js">
 <script type="importmap">{"imports":{"three":"./w3d/three.module.min.js"}}</script>
 <script type="module">
 const S0='https://capbzle.github.io/';
@@ -37,10 +41,11 @@ const stage=document.getElementById('stage'),nav=document.getElementById('links'
 const els=L.map(([n,u],i)=>{const a=document.createElement('a');a.href=u;a.target='_blank';a.rel='noopener';a.textContent=n;if(!i)a.className='main';nav.append(a);return a});
 const end=()=>scrollTo({top:document.documentElement.scrollHeight,behavior:'smooth'});
 skip.onclick=end;
-try{await start()}catch(e){console.error(e);stage.classList.add('plain');document.getElementById('track').remove();hint.remove();skip.remove()}
+try{await start()}catch(e){console.error(e);const f0=document.getElementById('flag0');if(f0)f0.remove();stage.classList.add('plain');document.getElementById('track').remove();hint.remove();skip.remove()}
 
 async function start(){
-const THREE=await import('three');const {buildShip}=await import('./w3d/ship_model.js');
+const imgP=(()=>{const i=new Image();i.src='./myflag.webp';return i.decode().then(()=>i)})();
+const [THREE,{buildShip}]=await Promise.all([import('three'),import('./w3d/ship_model.js')]);
 const params=new URLSearchParams(location.search);
 const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
 // ---- quality tiers: 2 high, 1 medium, 0 low. Chosen by measured frame time (see the loop), never by user agent.
@@ -171,7 +176,7 @@ const PZ=1.35,TOP=26.4,FY=24.4;
 const wood=new THREE.MeshStandardMaterial({color:'#6b4a2a',roughness:.8});
 const pole=new THREE.Mesh(new THREE.CylinderGeometry(.11,.15,TOP-19,12),wood);pole.position.set(0,(TOP+19)/2,PZ);ship.add(pole);
 const knob=new THREE.Mesh(new THREE.SphereGeometry(.22,14,10),new THREE.MeshStandardMaterial({color:'#d9a93a',metalness:.6,roughness:.35}));knob.position.set(0,TOP,PZ);ship.add(knob);
-const img=new Image();img.src='./myflag.webp';await img.decode();
+const img=await imgP;
 const fc=document.createElement('canvas');fc.width=1024;fc.height=900;{const g=fc.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,1024,900);
 g.drawImage(img,img.width*.02,img.height*.02,img.width*.96,img.height*.96,20,18,984,864);
 g.globalCompositeOperation='lighten';g.fillStyle='#232326';g.fillRect(0,0,1024,900)}
@@ -217,7 +222,7 @@ for(let i=0;i<6;i++){const b=new THREE.Group();const wl=new THREE.Mesh(wingGeo(-
 // ---- viewport / camera
 let W,H,near={};
 function size(){W=innerWidth;H=innerHeight;R.setSize(W,H);cam.aspect=W/H;cam.updateProjectionMatrix();
- const D=Math.max(FH*1.5/(2*T),FW*1.55/(2*T*W/H));near={D,w:FW,h:FH,emW:FW*.98}}
+ const mL=Math.min(96,W*.08),pxu=Math.min((W-mL-10)/FW,1.0*H/FH),D=H/(pxu*2*T);near={pxu,mL,D,w:FW,h:FH,emW:FW*.98}}
 addEventListener('resize',size);size();
 const sm=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)},mix=(a,b,t)=>a+(b-a)*t;
 const v=new THREE.Vector3(),tgt=new THREE.Vector3(),sunV=new THREE.Vector3();
@@ -263,7 +268,7 @@ R.setAnimationLoop(now=>{
  P.needsUpdate=UV.needsUpdate=geo.attributes.color.needsUpdate=true;
  flag.material.opacity=1-sm(.3,.75,over);flag.visible=flag.material.opacity>.01;
  // camera: close-up, pull back, ride down the pole, swing overhead. The target is in ship space so the flag stays framed while the ship sways.
- const cx=.12+w/2;
+ const cx=.12+(W/2-near.mL)/near.pxu;
  const sideD=mix(mix(near.D,17,out),mix(26,34,Math.max(0,1-W/H)),down);
  tgt.set(mix(cx,mix(1.6,0,down),out),mix(mix(FY,FY-1.2,out),5,down),PZ);
  const fit=Math.max(33/(2*T),15/(2*T*W/H));
@@ -285,10 +290,10 @@ R.setAnimationLoop(now=>{
   const px=Math.min(W-hw,Math.max(hw,(v.x+1)/2*W)),py=(1-v.y)/2*H;
   a.style.transform=`translate(${px}px,${py+(1-show)*20}px) translate(-50%,-50%)`;a.style.opacity=show;a.style.visibility=show>.02?'visible':'hidden'});
  hint.style.opacity=1-sm(0,.07,p);skip.style.visibility=show>.5?'hidden':'visible';
- R.render(S,cam);
+ R.render(S,cam);if(!window.__f0){window.__f0=1;const f=document.getElementById('flag0');if(f){f.style.opacity=0;setTimeout(()=>f.remove(),1000)}}
  if(dbg)dbg.textContent=`tier ${tier}${forced!==null?' (pinned)':''} | ${(dt*1000).toFixed(1)} ms | calls ${R.info.render.calls} | tris ${R.info.render.triangles} | spray ${spLife.filter(x=>x>0).length}`;
 });
 addEventListener('keydown',e=>{if(e.key==='Tab'&&scrollY<innerHeight*4)end()},{once:true});
 }
-</script><a id="aboard" href="../" style="position:fixed;left:14px;bottom:14px;z-index:50;padding:10px 16px;border-radius:999px;background:#081d2d;color:#e5b85c;border:2px solid #ad8952;font:600 15px system-ui,sans-serif;text-decoration:none">&#9875; Return aboard: CV</a>
+</script><a id="aboard" href="../?pirate" style="position:fixed;left:10px;bottom:auto;top:10px;z-index:50;padding:10px 16px;border-radius:999px;background:#081d2d;color:#e5b85c;border:2px solid #ad8952;font:600 15px system-ui,sans-serif;text-decoration:none">&#9875; Return aboard: CV</a>
 </body></html>
