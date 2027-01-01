@@ -1656,7 +1656,7 @@ ov.addEventListener('click',ev=>{const el=ev.target.closest('.egg');if(!el)retur
   float dk=mix(.9,.6,smoothstep(0.,.45,x));dk=mix(dk,.25,smoothstep(.45,.75,x));dk=mix(dk,.12,smoothstep(.75,1.,x));
   dk=max(dk,.38*(1.-smoothstep(0.,.3,y)));
   float fb=smoothstep(WB-45.,WB+4.,fc.y);dk*=1.-fb*.6;
-  c=mix(c,vec3(.027,.07,.125),dk);c=mix(c,vec3(.153,.345,.42),fb*.55);
+  float ed=smoothstep(-.02,.3,uv.x)*smoothstep(-.02,.16,uv.y);c=mix(vec3(.04,.1,.16),c,ed);c=mix(c,vec3(.027,.07,.125),dk);c=mix(c,vec3(.153,.345,.42),fb*.55);
   gl_FragColor=vec4(c,1.);}`;
  const sh=(ty,s)=>{const o=gl.createShader(ty);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw gl.getShaderInfoLog(o);return o};
  let pr;try{pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,vs));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,fs));gl.linkProgram(pr);gl.useProgram(pr)}catch(e){console.warn(e);cv.remove();return}
@@ -1668,8 +1668,8 @@ ov.addEventListener('click',ev=>{const el=ev.target.closest('.egg');if(!el)retur
  function size(){const r=hero.getBoundingClientRect();const s=Math.min(1.5,devicePixelRatio||1);W=Math.max(1,Math.round(r.width*s));H=Math.max(1,Math.round(r.height*s));cv.width=W;cv.height=H;gl.viewport(0,0,W,H);
   // cover the width; put the shoreline just under the waterline strip
   const wl=hero.querySelector('.wline');const wlTop=wl?(wl.getBoundingClientRect().top-r.top+34)*s:H;
-  let sc=W/img.width;if(img.height*sc*.92<wlTop)sc=wlTop/(img.height*.92);const iw=img.width*sc,ih=img.height*sc;
-  gl.uniform1f(uWB,wlTop-26*s);gl.uniform2f(uR,W,H);gl.uniform4f(uM,(W-iw)*.62,wlTop-ih*.92,iw,ih)}
+  let sc=W/img.width;if(img.height*sc*.92<wlTop)sc=wlTop/(img.height*.92);const big=r.width>900;if(big){sc*=.62;if(img.height*sc*.92<wlTop)sc=wlTop/(img.height*.92)}const iw=img.width*sc,ih=img.height*sc;
+  gl.uniform1f(uWB,wlTop-26*s);gl.uniform2f(uR,W,H);gl.uniform4f(uM,(W-iw)*(big?1:.62),wlTop-ih*.92,iw,ih)}
  img.onload=()=>{const tx=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tx);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,img);ready=true;size();hero.classList.add('lakeon');draw(performance.now(),true)};
