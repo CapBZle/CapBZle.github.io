@@ -567,7 +567,7 @@ html.fly[data-look=pirate] #nav{pointer-events:var(--npe,auto)}
 summary.hpic{padding-right:200px!important;min-height:110px}.hdpic{position:absolute;right:38px;top:0;margin:0;width:150px}.hdpic img{display:block;width:150px;height:96px;object-fit:cover;object-position:center 35%;border-radius:8px;box-shadow:0 2px 8px #0004}.hdpic figcaption{font-size:11px;font-style:italic;color:var(--mute);text-align:center;margin-top:3px}
 @media (max-width:700px){summary.hpic{padding-right:34px!important;min-height:0}.hdpic{position:static;margin:8px 0}}
 #aboard{display:none}
-</style></head>
+</style><style id="egghalo">@keyframes eggHalo{0%,100%{filter:drop-shadow(0 0 1.5px #fff3b0) drop-shadow(0 0 4px #ffe58a99)}50%{filter:drop-shadow(0 0 2.5px #fff6c8) drop-shadow(0 0 8px #ffe58acc)}}.egg{animation:eggHalo 3.2s ease-in-out infinite}.egg:hover{animation:none;filter:drop-shadow(0 0 3px #fff) drop-shadow(0 0 10px #ffe58a)}</style></head>
 <body>
 
 <style>
@@ -1389,7 +1389,7 @@ function person(o){const s=o.s||1;const g=mk('g',{},bodyG);const shd=mk('ellipse
  if(o.hat==='tri'){mk('path',{d:'M-11 -10L12 0L-11 10Z',fill:'#1c1814'},head);mk('path',{d:'M-11 -10L12 0L-11 10',fill:'none',stroke:'#ad8952','stroke-width':1.2},head)}
  const extra=mk('g',{},g);if(o.item==='scroll')mk('rect',{x:10,y:-4,width:14,height:7,rx:3,fill:'#e2d6b6',stroke:'#a89a7a'},extra);if(o.item==='box')mk('rect',{x:-2,y:-13,width:22,height:26,rx:2,fill:'#8a6c4c',stroke:'#45321f','stroke-width':1.5},extra);
  if(o.item==='scope')mk('rect',{x:12,y:-2.5,width:22,height:5,rx:2,fill:'#a8854e'},extra);if(o.item==='hammer'){o.ham=mk('g',{},extra);mk('rect',{x:14,y:-1.5,width:14,height:3,fill:'#6b5038'},o.ham);mk('rect',{x:26,y:-5,width:5,height:10,fill:'#34383a'},o.ham)}
- if(o.item==='rod'){o.line=mk('path',{fill:'none',stroke:'#d8d0c0','stroke-width':.8,opacity:.8},ov);mk('rect',{x:12,y:-1.5,width:60,height:3,fill:'#6b5038'},extra)}
+ if(o.item==='rod'){o.line=mk('path',{fill:'none',stroke:'#d8d0c0','stroke-width':.8,opacity:.8},ov);o.hearts=mk('g',{},ov);[[-5,0,1],[4,-4,.8],[3,5,.7]].forEach(h=>mk('path',{d:'M0 3C-6 -1 -4 -6 0 -3C4 -6 6 -1 0 3Z',fill:'#ff6fae',stroke:'#d23a80','stroke-width':.5,transform:`translate(${h[0]} ${h[1]}) scale(${h[2]})`},o.hearts));mk('rect',{x:12,y:-1.5,width:60,height:3,fill:'#6b5038'},extra)}
  if(o.item==='canvas')mk('path',{d:'M14 -22h40v44h-40z',fill:'#d4c6a6',stroke:'#a89a7a'},extra);if(o.item==='chart')mk('rect',{x:12,y:-14,width:22,height:28,fill:'#e2d6b6',stroke:'#a89a7a'},extra);if(o.item==='shell')mk('circle',{cx:16,cy:0,r:4,fill:'#c8a777'},extra);
  if(o.parrot){o.par=mk('g',{class:'egg','data-egg':'parrot',transform:'translate(4 -14) scale(1.6) translate(-4 14)'},g);mk('path',{d:'M-4 -9 L-9 4 L-4 0 L-2 5z',fill:'#2a6fd6'},o.par);mk('circle',{cx:0,cy:-12,r:13,fill:'transparent'},o.par);mk('ellipse',{cx:-2,cy:-14,rx:5,ry:7,fill:'#2f8a3a'},o.par);mk('circle',{cx:2,cy:-14,r:3.5,fill:'#d23a2a'},o.par);mk('path',{d:'M5 -15l3 1.5-3 1z',fill:'#e8c547'},o.par)}
  const c=Object.assign({},o,{g,shd,legs,arms,head,torso,t0:Math.random()*20});C.push(c);return c}
@@ -1437,7 +1437,7 @@ function step(T){C.forEach(c=>{const t=T+c.t0;let x=c.x,z=c.z,a=UP,mode='stand',
   case'qm':{a=0;x=c.x+Math.sin(t*.4)*.06;mode='stand';break}
   case'msg':{const q=path([[1.35,1.6],[1.35,3.1],[1.1,3.3],[1.1,6.25]],t,.7,3);x=q.x;z=q.z;a=q.walk?q.a:0;mode=q.walk?'walk':'hold';break}
   case'nat':a=0;mode='hold';break;case'chart':a=Math.PI;mode='hold';break;
-  case'fish':{a=0;mode='hold';const [px,py]=w2p(x,z);const tx=px+92,ty=py+Math.sin(t*1.3)*3;c.line.setAttribute('d',`M${px+70} ${py} Q${px+90} ${py+20} ${tx} ${ty+40}`);break}}
+  case'fish':{a=0;mode='hold';const [px,py]=w2p(x,z);const tx=px+92,ty=py+Math.sin(t*1.3)*3;c.line.setAttribute('d',`M${px+70} ${py} Q${px+90} ${py+20} ${tx} ${ty+40}`);c.hearts.setAttribute('transform',`translate(${tx} ${ty+44}) rotate(${Math.sin(t*1.7)*12})`);break}}
  if(actT[c._i]&&performance.now()/1000<actT[c._i]){a+=Math.sin(T*14)*.25}
  const [px,py]=w2p(x,z);pose(c,px,py,a,ph,mode)})}
 // ---------- static eggs in overlay
