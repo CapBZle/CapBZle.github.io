@@ -299,7 +299,7 @@ const wood=new THREE.MeshStandardMaterial({color:'#6b4a2a',roughness:.8});
 const pole=new THREE.Mesh(new THREE.CylinderGeometry(.11,.15,TOP-19,12),wood);pole.position.set(0,(TOP+19)/2,PZ);ship.add(pole);
 const knob=new THREE.Mesh(new THREE.SphereGeometry(.22,14,10),new THREE.MeshStandardMaterial({color:'#d9a93a',metalness:.6,roughness:.35}));knob.position.set(0,TOP,PZ);ship.add(knob);
 const img=await imgP;
-const FWW=5.5,fc=document.createElement('canvas');fc.width=Math.round(900*FWW/4.04);fc.height=900;{const g=fc.getContext('2d');g.fillStyle='#0b0b0e';g.fillRect(0,0,fc.width,900);
+const FWW=5.5,fc=document.createElement('canvas');fc.width=Math.round(900*FWW/4.04);fc.height=900;{const g=fc.getContext('2d');g.fillStyle='#24242c';g.fillRect(0,0,fc.width,900);
 {const pc=document.createElement('canvas');pc.width=984;pc.height=864;const pg=pc.getContext('2d');pg.drawImage(img,img.width*.02,img.height*.02,img.width*.96,img.height*.96,0,0,984,864);pg.globalCompositeOperation='destination-in';pg.save();pg.translate(492,432);pg.scale(1,864/984);const rg=pg.createRadialGradient(0,0,0,0,0,492);rg.addColorStop(0,'#fff');rg.addColorStop(.5,'#fff');rg.addColorStop(.92,'rgba(255,255,255,.08)');rg.addColorStop(1,'rgba(255,255,255,0)');pg.fillStyle=rg;pg.fillRect(-492,-492,984,984);pg.restore();g.globalAlpha=.95;g.drawImage(pc,(fc.width-984)/2,18);g.globalAlpha=1}
 // tattered edges: ragged free end, a torn corner, small nicks and holes (cut out of the cloth, seeded so it never changes)
 {let sd=7;const rn=()=>(sd=(sd*16807)%2147483647)/2147483647,W0=fc.width,H0=fc.height,pts=[];
@@ -317,7 +317,7 @@ const ft=new THREE.CanvasTexture(fc);ft.colorSpace=THREE.SRGBColorSpace;ft.aniso
 const NX=90,NY=80,geo=new THREE.PlaneGeometry(1,1,NX,NY),P=geo.attributes.position,UV=geo.attributes.uv;
 const grid=[];for(let i=0;i<P.count;i++)grid.push([P.getX(i)+.5,P.getY(i)]);
 const col=new Float32Array(P.count*3);geo.setAttribute('color',new THREE.BufferAttribute(col,3));
-const flag=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:ft,vertexColors:true,side:THREE.DoubleSide,transparent:true,alphaTest:.5}));flag.frustumCulled=false;flag.scale.x=1/WX;ship.add(flag);
+const flag=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({map:ft,emissive:'#ffffff',emissiveMap:ft,emissiveIntensity:.22,roughness:.78,metalness:0,side:THREE.DoubleSide,transparent:true,alphaTest:.5}));flag.frustumCulled=false;flag.scale.x=1/WX;ship.add(flag);
 const FW=FWW,FH=4.04,T=Math.tan(20*Math.PI/180),KW=Math.max(1,FW/4.6),WZ=Math.min(FW,5.2);
 
 // ---- cloth: a coarse Verlet grid (pinned to the pole, wind + gravity + distance constraints) drives the flag's folds,
@@ -398,7 +398,7 @@ R.setAnimationLoop(now=>{
  // fold shading from the real slope of the cloth
  for(let j=0;j<=NY;j++)for(let i=0;i<=NX;i++){const id=j*(NX+1)+i,zl=zbuf[j*(NX+1)+Math.max(0,i-1)],zr=zbuf[j*(NX+1)+Math.min(NX,i+1)],slope=(zr-zl)/(2/NX*w);
   const s=Math.min(1.5,Math.max(.12,.85+.9*slope*Math.min(1,grid[id][0]*2.5)));col[id*3]=col[id*3+1]=col[id*3+2]=s}
- P.needsUpdate=UV.needsUpdate=geo.attributes.color.needsUpdate=true;
+ P.needsUpdate=UV.needsUpdate=true;geo.computeVertexNormals();
  flag.material.opacity=1-sm(.34,.42,over);flag.material.depthWrite=flag.material.opacity>.99;flag.visible=flag.material.opacity>.01;
  // camera: close-up, pull back, ride down the pole, swing overhead. The target is in ship space so the flag stays framed while the ship sways.
  const cx=.12+(W/2-near.mL)/near.pxu;
